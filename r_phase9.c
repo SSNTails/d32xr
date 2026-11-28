@@ -148,12 +148,13 @@ static void R_UpdateCache(void)
         }
       }
 
-      if (wall->fof_picnum != (uint8_t)-1)
+      if (wall->backfofInfo.parts.flat != (uint8_t)-1)
       {
-        flattex_t *flat = &flatpixels[wall->fof_picnum];
+        
+        flattex_t *flat = &flatpixels[wall->backfofInfo.parts.flat];
         for (i = minplanemip; i <= maxplanemip; i++) {
             if (!R_TouchIfInTexCache(&r_texcache, flat->data[i]) && (bestmips[i] < 0)) {
-                bestmips[i] = numtextures+wall->fof_picnum;
+                bestmips[i] = numtextures+wall->backfofInfo.parts.flat;
             }
         }
       }

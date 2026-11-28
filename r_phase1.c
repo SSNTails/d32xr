@@ -47,9 +47,7 @@ static boolean R_CheckBBox(rbspWork_t *rbsp, int16_t bspcoord_[4]) ATTR_DATA_CAC
 static void R_Subsector(rbspWork_t *rbsp, int num) ATTR_DATA_CACHE_ALIGN;
 static void R_StoreWallRange(rbspWork_t *rbsp, int start, int stop) ATTR_DATA_CACHE_ALIGN;
 static void R_RenderBSPNode(rbspWork_t *rbsp, int bspnum, int16_t *outerbbox) ATTR_DATA_CACHE_ALIGN;
-static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
-   fixed_t *restrict floorheight, fixed_t *restrict floornewheight, 
-   fixed_t *restrict ceilingnewheight, fixed_t *restrict fofInfo) ATTR_DATA_CACHE_ALIGN;
+static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl) ATTR_DATA_CACHE_ALIGN;
 
 #ifdef MARS
 __attribute__((aligned(4)))
@@ -247,8 +245,7 @@ static boolean R_CheckBBox(rbspWork_t *rbsp, int16_t bspcoord_[4])
    return true;
 }
 
-static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
-   fixed_t *restrict floorheight, fixed_t *restrict  floornewheight, fixed_t *restrict ceilingnewheight, fixed_t *restrict fofInfo)
+static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
 {
 //   const seg_t     *seg  = segl->seg;
    const line_t    *li   = rbsp->curldef;
@@ -266,9 +263,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
    const short liflags = li->flags;
    static sector_t ftempsec;
    static sector_t btempsec;
-   #ifdef FLOOR_OVER_FLOOR
-   segl->fofSector = *fofInfo = -1; // fofSector is back sector FOF, fofInfo is front sector FOF
-   #endif
+   visplane_key_t fofKey;
 
    const sector_t *front_sector = R_FakeFlat(rbsp->curfsector, &ftempsec, vd.viewsubsector == rbsp->frontsubsec);
 
@@ -320,10 +315,12 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       else
          actionbits |= (AC_ADDFLOOR|AC_NEWFLOOR);
    }
-   *floorheight = *floornewheight = f_floorheight;
-   segl->floorheight_t = f_floorheight >> FRACBITS;
-
+   fixed_t floorheight, floornewheight;
+   fixed_t ceilingheight, ceilingnewheight;
+   floorheight = floornewheight = f_floorheight;
+   ceilingheight = ceilingnewheight = f_ceilingheight;
    segl->t_bottomheight = f_floorheight; // bottom of texturemap
+   segl->t_topheight = f_ceilingheight; // top of texturemap
 
    if(!skyhack                                         && // not a sky hack wall
       (f_ceilingheight > 0 || f_ceilingpic == (uint8_t)-1)      && // ceiling below camera, or sky
@@ -337,9 +334,6 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       else
          actionbits |= (AC_ADDCEILING|AC_NEWCEILING);
    }
-   segl->ceilingheight = *ceilingnewheight = f_ceilingheight;
-
-   segl->t_topheight = f_ceilingheight; // top of texturemap
 
    const sidetex_t *st = SIDETEX(si);
 
@@ -367,18 +361,27 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       if (front_sector->fofsec >= 0 && !(front_sector->flags & SF_FOF_SWAPHEIGHTS))
       {
          const sector_t *frontFOF = I_TO_SEC(front_sector->fofsec);
-         *fofInfo = front_sector->fofsec;
 
          if (frontFOF->ceilingheight < vd.viewz)
          {
             // Top of FOF is visible
             actionbits |= AC_FOFTOP;
+            segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
+            fofKey.parts.flat = frontFOF->ceilingpic;
+            fofKey.parts.light = front_sector->lightlevel;
+            fofKey.parts.offs = frontFOF->floor_xoffs;
          }
          else if (frontFOF->floorheight > vd.viewz)
          {
             // Bottom of FOF is visible
             actionbits |= AC_FOFBOTTOM;
+            segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
+            fofKey.parts.flat = frontFOF->floorpic;
+            fofKey.parts.light = frontFOF->lightlevel;
+            fofKey.parts.offs = 0;
          }
+
+         segl->frontfofInfo.compare = fofKey.compare;
       }
 #endif
    }
@@ -419,14 +422,24 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       if (back_sector->fofsec >= 0 && !(back_sector->flags & SF_FOF_SWAPHEIGHTS))
       {
          const sector_t *backFOF = I_TO_SEC(back_sector->fofsec);
-         segl->fofSector = back_sector->fofsec;
-         *fofInfo = front_sector->fofsec;
          actionbits |= AC_FOFSIDE; // Means the backsector has a FOF
 
          if (backFOF->ceilingheight < vd.viewz)
-            segl->fof_picnum = backFOF->ceilingpic;
+         {
+            segl->backfofHeight = backFOF->ceilingheight - vd.viewz;
+            fofKey.parts.flat = backFOF->ceilingpic;
+            fofKey.parts.light = back_sector->lightlevel;
+            fofKey.parts.offs = back_sector->floor_xoffs;
+         }
          else if (backFOF->floorheight > vd.viewz)
-            segl->fof_picnum = backFOF->floorpic;
+         {
+            segl->backfofHeight = backFOF->floorheight - vd.viewz;
+            fofKey.parts.flat = backFOF->floorpic;
+            fofKey.parts.light = backFOF->lightlevel;
+            fofKey.parts.offs = 0;
+         }
+
+         segl->backfofInfo.compare = fofKey.compare;
 
          if (front_sector->fofsec != back_sector->fofsec)
          {
@@ -457,16 +470,25 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
                   segl->fof_texturemid -= amount;
                }
                
-               *fofInfo = front_sector->fofsec;
                if (frontFOF->ceilingheight < vd.viewz)
                {
                   // Rendering the ceiling
                   actionbits |= AC_FOFTOP;
+                  segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
+                  fofKey.parts.flat = frontFOF->ceilingpic;
+                  fofKey.parts.light = front_sector->lightlevel;
+                  fofKey.parts.offs = frontFOF->floor_xoffs;
                }
                else if (frontFOF->floorheight > vd.viewz)
                {
                   actionbits |= AC_FOFBOTTOM;
+                  segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
+                  fofKey.parts.flat = frontFOF->floorpic;
+                  fofKey.parts.light = frontFOF->lightlevel;
+                  fofKey.parts.offs = 0;
                }
+
+               segl->frontfofInfo.compare = fofKey.compare;
             }
             else // Regular sector in front
             {
@@ -481,16 +503,25 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       else if (front_sector->fofsec >= 0 && !(front_sector->flags & SF_FOF_SWAPHEIGHTS))
       {
          const sector_t *frontFOF = I_TO_SEC(front_sector->fofsec);
-         *fofInfo = front_sector->fofsec;
          if (frontFOF->ceilingheight < vd.viewz)
          {
             // Rendering the ceiling
             actionbits |= AC_FOFTOP;
+            segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
+            fofKey.parts.flat = frontFOF->ceilingpic;
+            fofKey.parts.light = front_sector->lightlevel;
+            fofKey.parts.offs = frontFOF->floor_xoffs;
          }
          else if (frontFOF->floorheight > vd.viewz)
          {
             actionbits |= AC_FOFBOTTOM;
+            segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
+            fofKey.parts.flat = frontFOF->floorpic;
+            fofKey.parts.light = frontFOF->lightlevel;
+            fofKey.parts.offs = 0;
          }
+
+         segl->frontfofInfo.compare = fofKey.compare;
       }
 #endif
 
@@ -510,7 +541,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
             b_texturemid >>= 1;
 #endif
 
-            segl->b_topheight = *floornewheight = b_floorheight;
+            segl->b_topheight = floornewheight = b_floorheight;
             segl->b_bottomheight = f_floorheight;
             actionbits |= (AC_BOTTOMTEXTURE|AC_NEWFLOOR); // generate bottom wall and floor
          }
@@ -531,7 +562,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
             t_texturemid >>= 1;
 #endif
 
-            segl->t_bottomheight = *ceilingnewheight = b_ceilingheight;
+            segl->t_bottomheight = ceilingnewheight = b_ceilingheight;
             actionbits |= (AC_NEWCEILING|AC_TOPTEXTURE); // draw top texture and ceiling
          }
       }
@@ -576,6 +607,10 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
       lightshift = 0;
 
    // save local data to the viswall structure
+   segl->floorheight = floorheight;
+   segl->ceilingheight = ceilingheight;
+   segl->floornewheight = floornewheight;
+   segl->ceilingnewheight = ceilingnewheight;
    segl->actionbits    = (uint16_t)actionbits;
    segl->t_texturemid  = t_texturemid;
    segl->b_texturemid  = b_texturemid;
@@ -608,7 +643,6 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl,
 static void R_StoreWallRange(rbspWork_t *rbsp, int start, int stop)
 {
    viswall_t *rw;
-   viswallextra_t *rwex;
    int newstop, split;
    viswall_t *lastwall = vd.viswalls + MAXWALLCMDS;
    const int maxlen = (unsigned)centerX >> 1;
@@ -629,8 +663,6 @@ static void R_StoreWallRange(rbspWork_t *rbsp, int start, int stop)
       newstop = start + maxlen - 1;
    }
 
-   const int numwalls = vd.lastwallcmd - vd.viswalls;
-   rwex = vd.viswallextras + numwalls;
    do {
       rw = vd.lastwallcmd;
 
@@ -643,13 +675,11 @@ static void R_StoreWallRange(rbspWork_t *rbsp, int start, int stop)
       rw->actionbits = 0;
       vd.lastwallcmd = rw + 1;
 
-      R_WallEarlyPrep(rbsp, rw, &rwex->floorheight, &rwex->floornewheight, &rwex->ceilnewheight, &rwex->fofInfo);
+      R_WallEarlyPrep(rbsp, rw);
 
 #ifdef MARS
       Mars_R_WallNext();
 #endif
-
-      rwex++;
 
       start = newstop + 1;
       newstop += maxlen;

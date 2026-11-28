@@ -688,6 +688,16 @@ void R_PostTexCacheFrame(r_texcache_t* c);
 #define AC_FOFBOTTOM        16384
 #define AC_FOFTOP           32768
 
+typedef union visplane_key_u
+{
+	struct {
+		uint8_t flat;
+		uint8_t light;
+		uint16_t offs;
+	} parts;
+	uint32_t compare;
+} visplane_key_t;
+
 typedef struct
 {
 /* */
@@ -721,18 +731,22 @@ typedef struct
 	VINT     newmiplevels; // 0 is lower, 1 is upper
 #endif
 	VINT     fof_texturenum; // wall texture for FOF
-	VINT     fof_picnum; // floor or ceiling pic for backsector FOF
+	int16_t  fof_sideThickness;
 	VINT     t_texturenum;
 	VINT     b_texturenum;
 
 	VINT     floorpicnum;
 	VINT     ceilpicnum;
 
-#ifdef FLOOR_OVER_FLOOR
-	int16_t     fofSector; // backsector FOF
-#endif
-
 	short     seglightlevel;
+	// An extra 16 bits available here!
+
+#ifdef FLOOR_OVER_FLOOR
+	fixed_t backfofHeight; // backsector FOF
+	visplane_key_t backfofInfo; // backsector FOF
+	fixed_t frontfofHeight;
+	visplane_key_t frontfofInfo;
+#endif
 
 	fixed_t			scalestep;		/* polar angle to start at phase1, then scalestep after phase2 */
 	fixed_t	scalefrac;
@@ -747,8 +761,10 @@ typedef struct
 	VINT			start;
 	VINT			stop;					/* inclusive x coordinates */
 
-	int16_t			floorheight_t;
-	int16_t         fof_sideThickness;
+	fixed_t			floorheight;
+	fixed_t			ceilingheight;
+	fixed_t         floornewheight;
+	fixed_t         ceilingnewheight;
 
 	union
 	{
@@ -760,7 +776,6 @@ typedef struct
 	{
 		mapvertex_t		v2;
 	};
-	fixed_t			ceilingheight;
 
 	uint16_t 		*clipbounds;
 } viswall_t;
@@ -785,12 +800,6 @@ x |= (((uint32_t)(y)) << 16); \
 x &= 0xffff0000; \
 x |= (((uint32_t)(y)) & 0xffff); \
 }
-
-typedef struct
-{
-	fixed_t 	floorheight, floornewheight, ceilnewheight;
-	fixed_t    fofInfo;
-} viswallextra_t;
 
 #define	MAXWALLCMDS		160
 
@@ -822,15 +831,6 @@ typedef struct vissprite_s
 
 #define VPFLAGS_ISFOF      1
 #define VPFLAGS_DIDSEG     2
-typedef union visplane_key_u
-{
-	struct {
-		uint8_t flat;
-		uint8_t light;
-		uint16_t offs;
-	} parts;
-	uint32_t compare;
-} visplane_key_t;
 
 typedef struct visplane_s
 {
@@ -898,7 +898,6 @@ __attribute__((aligned(16)))
 	/* */
 	viswall_t * volatile viswalls/*[MAXWALLCMDS] __attribute__((aligned(16)))*/;
 	viswall_t * volatile lastwallcmd;
-	viswallextra_t * volatile viswallextras;
 
 	/* */
 	/* sprites */
@@ -915,6 +914,7 @@ __attribute__((aligned(16)))
 	/* */
 	visplane_t		* volatile visplanes/*[MAXVISPLANES]*/, * volatile lastvisplane;
 	int * volatile gsortedvisplanes;
+	int * volatile sortedvisplanes;
 	visplane_t * volatile * visplanes_hash;
 
 	/* */

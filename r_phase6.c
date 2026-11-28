@@ -259,7 +259,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
     fixed_t scalefrac = segl->scalefrac;
     fixed_t uz = lseg->uz;
 
-    const int floorheight = segl->floorheight_t << FRACBITS;
+    const int floorheight = segl->floorheight;
     const int ceilingheight = segl->ceilingheight;
 
 #ifdef SIMPLELIGHT
@@ -720,7 +720,7 @@ void Mars_Sec_R_SegCommands(void)
         }
         if (segl->actionbits & (AC_FOFBOTTOM|AC_FOFTOP))
         {
-            flattex_t *flat = &flatpixels[segl->fof_picnum];
+            flattex_t *flat = &flatpixels[segl->backfofInfo.parts.flat];
             Mars_ClearCacheLines(flat->data, (sizeof(flat->data)+31)/16);
         }
         if (segl->actionbits & AC_ADDFLOOR)

@@ -22,9 +22,8 @@ typedef struct
 } wallprev_t;
 
 
-static void R_WallLatePrep(viswall_t* wc, mapvertex_t *verts, wallprev_t *prev) ATTR_DATA_CACHE_ALIGN;
-static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds, fixed_t floorheight, 
-    fixed_t floornewheight, fixed_t ceilingheight, fixed_t ceilingnewheight, fixed_t segexdata) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
+static void R_WallLatePrep(viswall_t* wc, const mapvertex_t *verts, wallprev_t *prev) ATTR_DATA_CACHE_ALIGN;
+static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 void R_WallPrep(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
 //
@@ -52,7 +51,7 @@ fixed_t R_PointToDist2(fixed_t dx, fixed_t dy)
     return FixedDiv(dx, finesine(angle));
 }
 
-static void R_WallLatePrep(viswall_t* wc, mapvertex_t *verts, wallprev_t *prev)
+static void R_WallLatePrep(viswall_t* wc, const mapvertex_t *verts, wallprev_t *prev)
 {
     seg_t* seg = wc->seg;
     fixed_t      scalefrac, scale2;
@@ -207,8 +206,7 @@ static void R_WallLatePrep(viswall_t* wc, mapvertex_t *verts, wallprev_t *prev)
 //
 // Main seg clipping loop
 //
-static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds, 
-    fixed_t floorheight, fixed_t floornewheight, fixed_t ceilingheight, fixed_t ceilingnewheight, fixed_t segexdata)
+static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 {
     const volatile int actionbits = segl->actionbits;
 
@@ -226,12 +224,14 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
     unsigned short *flooropen = (actionbits & AC_ADDFLOOR) ? vd.visplanes[0].open : NULL;
     unsigned short *ceilopen = (actionbits & AC_ADDCEILING) ? vd.visplanes[0].open : NULL;
 
+    fixed_t floorheight = segl->floorheight;
+    fixed_t ceilingheight = segl->ceilingheight;
+    fixed_t floornewheight = segl->floornewheight;
+    fixed_t ceilingnewheight = segl->ceilingnewheight;
+
     unsigned short *newclipbounds = segl->clipbounds;
 
     const int cyvh = (centerY << 16) | viewportHeight;
-
-    sector_t *frontFOF = segexdata >= 0 ? I_TO_SEC(segexdata) : NULL;
-    sector_t *backFOF = segl->fofSector >= 0 ? I_TO_SEC(segl->fofSector) : NULL;
 
     for (x = start; x <= stop; x++)
     {
@@ -349,15 +349,15 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
         {
             if (actionbits & AC_FOFSIDE)
             {
-                if (backFOF->floorheight > vd.viewz) // Bottom of FOF is visible
+                boolean hasFrontFOF = (segl->actionbits & AC_FOFTOP) || (segl->actionbits & AC_FOFBOTTOM);
+                const fixed_t fofplaneHeight = segl->backfofHeight;
+                if (segl->backfofHeight > 0) // Bottom of FOF is visible
                 {
-                    const fixed_t fofplaneHeight = backFOF->floorheight - vd.viewz;
-
                     // "ceilopen"
-                    if (!frontFOF && ceilingheight < fofplaneHeight)
+                    if (!hasFrontFOF && ceilingheight < fofplaneHeight)
                         top = FixedMul(scale2, ceilingheight)>>FRACBITS;
-                    else if (frontFOF && frontFOF->floorheight != fofplaneHeight)
-                        top = FixedMul(scale2, frontFOF->floorheight - vd.viewz)>>FRACBITS;
+                    else if (hasFrontFOF && segl->frontfofHeight != fofplaneHeight)
+                        top = FixedMul(scale2, segl->frontfofHeight)>>FRACBITS;
                     else
                         top = FixedMul(scale2, fofplaneHeight)>>FRACBITS;
 
@@ -368,23 +368,20 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
 
 //                    if (top < bottom)
                     {
-                        visplane_key_t key = { .parts.flat = flattranslation[backFOF->floorpic], .parts.light = backFOF->lightlevel, .parts.offs = 0 };
-                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, key.compare, x, stop);
+                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->backfofInfo.compare, x, stop);
                         unsigned short *fof_bottomopen = fofplane->open;
 
                         SETUPPER8(fof_bottomopen[x], top);
                     }
                 }
-                else if (backFOF->ceilingheight < vd.viewz) // Top of FOF is visible
+                else if (segl->backfofHeight < 0) // Top of FOF is visible
                 {
-                    const fixed_t fofplaneHeight = backFOF->ceilingheight - vd.viewz;
-
                     top = ceilingclipx;
                     
-                    if (!frontFOF && floorheight > fofplaneHeight)
+                    if (!hasFrontFOF && floorheight > fofplaneHeight)
                         bottom = FixedMul(scale2, floorheight)>>FRACBITS;
-                    else if (frontFOF && frontFOF->ceilingheight != fofplaneHeight)
-                        bottom = FixedMul(scale2, frontFOF->ceilingheight - vd.viewz)>>FRACBITS;
+                    else if (hasFrontFOF && segl->frontfofHeight != fofplaneHeight)
+                        bottom = FixedMul(scale2, segl->frontfofHeight)>>FRACBITS;
                     else
                         bottom = FixedMul(scale2, fofplaneHeight)>>FRACBITS;
 
@@ -394,9 +391,7 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
 
                     if (top < bottom)
                     {
-                        const visplane_key_t key = { .parts.flat = flattranslation[backFOF->ceilingpic], .parts.light = segl->seglightlevel & 0xff, .parts.offs = backFOF->floor_xoffs };
-
-                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, key.compare, x, stop);
+                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->backfofInfo.compare, x, stop);
                         unsigned short *fof_topopen = fofplane->open;
 
 //                        SETUPPER8(fof_topopen[x], 0xff);
@@ -408,7 +403,7 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
             }
             if (actionbits & AC_FOFBOTTOM) // Bottom of FOF is visible
             {
-                const fixed_t fofplaneHeight = frontFOF->floorheight - vd.viewz;
+                const fixed_t fofplaneHeight = segl->frontfofHeight;
 
                 // "ceilopen"
                 top = ceilingclipx;
@@ -419,8 +414,7 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
 
                 if (top < bottom)
                 {
-                    const visplane_key_t key = { .parts.flat = flattranslation[frontFOF->floorpic], .parts.light = frontFOF->lightlevel, .parts.offs = 0 };
-                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, key.compare, x, stop);
+                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
                     unsigned short *fof_bottomopen = fofplane->open;
 
                     if (fof_bottomopen[x] == 0xff00)
@@ -431,7 +425,6 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
                     else if (UPPER8(fof_bottomopen[x]) == 0)
                         fof_bottomopen[x] = 0xff00;
                     
-
                     SETLOWER8(fof_bottomopen[x], bottom-1);
 
                     if (UPPER8(fof_bottomopen[x]) == 0xff)
@@ -440,7 +433,7 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
             }
             else if (actionbits & AC_FOFTOP) // Top of FOF is visible
             {
-                const fixed_t fofplaneHeight = frontFOF->ceilingheight - vd.viewz;
+                const fixed_t fofplaneHeight = segl->frontfofHeight;
 
                 // "flooropen"
                 top = FixedMul(scale2, fofplaneHeight)>>FRACBITS;
@@ -451,9 +444,7 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
 
                 if (top < bottom)
                 {
-                    const visplane_key_t key = { .parts.flat = flattranslation[frontFOF->ceilingpic], .parts.light = segl->seglightlevel & 0xff, .parts.offs = frontFOF->floor_xoffs };
-
-                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, key.compare, x, stop);
+                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
                     unsigned short *fof_topopen = fofplane->open;
 
                     SETUPPER8(fof_topopen[x], top);
@@ -472,11 +463,10 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds,
 void Mars_Sec_R_WallPrep(void)
 {
     viswall_t *segl;
-    viswallextra_t *seglex;
     viswall_t *first, *last, *verylast;
     uint32_t clipbounds_[SCREENWIDTH/2+1];
     uint16_t *clipbounds = (uint16_t *)clipbounds_;
-    mapvertex_t *verts;
+    const mapvertex_t *verts;
     wallprev_t prev = { NULL, 0, 0 };
     volatile uint8_t *addedsegs = (volatile uint8_t *)&MARS_SYS_COMM6;
     volatile uint8_t *readysegs = addedsegs + 1;
@@ -485,7 +475,6 @@ void Mars_Sec_R_WallPrep(void)
 
     first = last = vd.viswalls;
     verylast = NULL;
-    seglex = vd.viswallextras;
     verts = /*W_POINTLUMPNUM(gamemaplump+ML_VERTEXES)*/vertexes;
 
     for (segl = first; segl != verylast; )
@@ -506,14 +495,10 @@ void Mars_Sec_R_WallPrep(void)
 
         for (; segl < last; segl++)
         {
-#ifdef MARS
-            Mars_ClearCacheLine(seglex);
-#endif
             R_WallLatePrep(segl, verts, &prev);
 
-            R_SegLoop(segl, clipbounds, seglex->floorheight, seglex->floornewheight, segl->ceilingheight, seglex->ceilnewheight, seglex->fofInfo);
+            R_SegLoop(segl, clipbounds);
 
-            seglex++;
             *readysegs = *readysegs + 1;
         }
 
