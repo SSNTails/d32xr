@@ -1884,6 +1884,7 @@ load_md_palettes:
         move.w  (a2)+,(a3)+             /* Copy color from ROM to DRAM */
         dbra    d1,5b
 
+        move.l  (sp)+,d3
         move.l  (sp)+,d2
         move.l  (sp)+,d1
         move.l  (sp)+,d0
@@ -2926,7 +2927,6 @@ scroll_md_sky:
 
 
 crossfade_md_palette:
-        move.l  a0,-(sp)
         move.l  a1,-(sp)
         move.l  a3,-(sp)
         move.l  a4,-(sp)
@@ -2941,28 +2941,21 @@ crossfade_md_palette:
         move.l  d7,-(sp)
 
         /* Fade palette */
-        lea     0xC00004,a0
-        lea     0xC00000,a1
-        move.w  #0x8F02,(a0)
-        move.l  #0xC0000000,(a0)        /* Write CRAM address 0 */
-
         lea     bank1_palette_1,a3      /* Point A3 to source palette */
         lea     bank2_palette_1,a4      /* Point A4 to target palette */
+        lea     bank3_palette_1,a1      /* New faded palette will be stored here */
         move.w  0xA15122,d2             /* Get fade degree */
 
         btst.b  #4,d2
         beq.s   2f
 
-        /* Copy bank2 to bank1 and load entire bank into CRAM */
+        /* Replace bank1 and bank3 with bank2 data, with no alterations */
         moveq   #0x20-1,d0
+        lea     bank2_palette_1,a5      /* Point A5 to target palette */
 0:
         move.l  (a4)+,(a3)+             /* Copy palette bank2 to bank1 */
+        move.l  (a5)+,(a1)+             /* Copy palette bank2 to bank3 for later CRAM copy */
         dbra    d0,0b
-
-        moveq   #0x40-1,d0
-1:
-        move.w  (a3)+,(a1)              /* Load entire bank into CRAM */
-        dbra    d0,1b
 
         bra.w   crossfade_done
 
@@ -2986,7 +2979,7 @@ crossfade_md_palette:
 
         | D5 = Resulting color
 
-        | A1 = CRAM palette
+        | A1 = Palette data to be copied to CRAM during VINT
         | A3 = DRAM palette (source)
         | A4 = DRAM palette (target)
         | A5 = Crossfade lookup
@@ -3090,10 +3083,12 @@ crossfade_blue:
 crossfade_update_color:
         add.w   d5,d0
         sub.w   d6,d0
-        move.w  d0,(a1)         /* Copy new color in D0 to CRAM */
+        move.w  d0,(a1)+        /* Copy new color in D0 to buffer for later CRAM copy */
         dbra    d7,crossfade_color   /* Continue the loop if more colors need to be updated. */
 
 crossfade_done:
+        bset.b  #0,vbl_updates_queue
+
         move.l  (sp)+,d7
         move.l  (sp)+,d6
         move.l  (sp)+,d5
@@ -3106,7 +3101,6 @@ crossfade_done:
         move.l  (sp)+,a4
         move.l  (sp)+,a3
         move.l  (sp)+,a1
-        move.l  (sp)+,a0
 
         move.w  #0,0xA15120         /* done */
 
@@ -3124,11 +3118,7 @@ fade_md_palette:
         move.l  d4,-(sp)
 
         /* Fade palette */
-        lea     0xC00004,a0
-        lea     0xC00000,a1
-        move.w  #0x8F02,(a0)
-        move.l  #0xC0000000,(a0)        /* Write CRAM address 0 */
-
+        lea     bank3_palette_1,a1      /* New faded palette will be stored here */
         lea     bank1_palette_1,a3      /* Point A3 to DRAM palette */
         move.w  0xA15122,d1             /* Get fade degree */
 
@@ -3141,7 +3131,7 @@ fade_md_palette:
         | D2 = CRAM color channel
         | D3 = Fade color channel
 
-        | A1 = CRAM palette
+        | A1 = Palette data to be copied to CRAM during VINT
         | A3 = DRAM palette
 
 fade_color:
@@ -3184,8 +3174,10 @@ fade_blue:
         or.w    d3,d0           /* Replace with the new blue */
 
 update_color:
-        move.w  d0,(a1)         /* Copy new color in D0 to CRAM */
+        move.w  d0,(a1)+        /* Copy new color in D0 to buffer for later CRAM copy */
         dbra    d4,fade_color   /* Continue the loop if more colors need to be updated. */
+
+        bset.b  #0,vbl_updates_queue
 
         move.l  (sp)+,d4
         move.l  (sp)+,d3
@@ -3910,6 +3902,22 @@ vert_blank:
 
 
 
+        /* Fade palette */
+        btst.b  #0,vbl_updates_queue
+        beq.s   1f
+        move.w  #0x8F02,(a0)
+        move.l  #0xC0000000,(a0)        /* Write CRAM address 0 */
+        lea     bank3_palette_1,a2      /* New palette to be copied to CRAM */
+        move.w  #0x40-1,d1              /* Prepare to copy all 64 colors */
+0:
+        move.w  (a2)+,(a1)              /* Copy new color from bank3 to CRAM */
+        dbra    d1,0b                   /* Continue the loop if more colors need to be updated. */
+
+        bclr.b  #0,vbl_updates_queue
+
+
+
+1:
         /* Calculate the HINT line for Scroll A section break */
         move.b  scroll_a_vert_rate_top,d0
         move.b  scroll_a_vert_rate_bottom,d1
@@ -4615,7 +4623,10 @@ hint_top_letterbox_interval:
         dc.b    0
 hint_bottom_letterbox_interval:
         dc.b    0
-        
+
+vbl_updates_queue:
+        dc.b    0
+
         .align  2
 
 register_write_queue:
@@ -4805,6 +4816,16 @@ bank2_palette_2:
 bank2_palette_3:
         .space  32
 bank2_palette_4:
+        .space  32
+
+
+bank3_palette_1:
+        .space  32
+bank3_palette_2:
+        .space  32
+bank3_palette_3:
+        .space  32
+bank3_palette_4:
         .space  32
 
 FMReset:
