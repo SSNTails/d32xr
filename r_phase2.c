@@ -156,7 +156,12 @@ static void R_WallLatePrep(viswall_t* wc, const mapvertex_t *verts, wallprev_t *
     wc->uzstart = (wc->start - centerX) * wc->uzstep + FixedMul(stretchX, vcos);
 
     if (newseg)
+    {
+        // the dot product with the line's direction, which is normalized, gives 
+        // the length of the segment:
+        // dot(seg,dir) = length(seg) * length(dir) * cos(0) = length(seg)
         offset += (fixed_t)(seg->sideoffset >> 1) << FRACBITS;
+    }
     wc->uoffset = offset;
 
 #ifdef MARS
