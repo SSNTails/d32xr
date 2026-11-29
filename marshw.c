@@ -109,7 +109,7 @@ char Mars_FramebuffersFlipped(void)
 
 void Mars_InitLineTable(void)
 {
-	int j;
+	unsigned int j;
 	int offset = 0; // 224p or 240p
 	volatile unsigned short* lines = &MARS_FRAMEBUFFER;
 
