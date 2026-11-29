@@ -164,6 +164,23 @@ static void R_WallLatePrep(viswall_t* wc, const mapvertex_t *verts, wallprev_t *
     }
     wc->uoffset = offset;
 
+    wc->clipbounds = NULL;
+
+    const int start = wc->start;
+    const int stop = wc->stop;
+    const int width = stop - start + 1;
+    if (wc->actionbits & (AC_NEWFLOOR | AC_NEWCEILING | AC_TOPSIL | AC_BOTTOMSIL | AC_MIDTEXTURE | AC_FOFSIDE))
+    {
+        wc->clipbounds = vd.lastsegclip - start;
+        vd.lastsegclip += width;
+    }
+    if ((wc->actionbits & AC_MIDTEXTURE) || (wc->actionbits & AC_FOFSIDE))
+    {
+        // lighting + column
+        //D_memset(vd->lastsegclip, 255, sizeof(*vd->lastsegclip)*width);
+        vd.lastsegclip += width;
+    }
+
 #ifdef MARS
     invdist = SH2_DIVU_DVDNTL;             // get 32-bit quotient (stalls if not done)
 #endif
@@ -189,23 +206,6 @@ static void R_WallLatePrep(viswall_t* wc, const mapvertex_t *verts, wallprev_t *
     wc->scalefrac = scalefrac;
     wc->scalestep = scalestep;
     wc->scale2 = scale2;
-
-    wc->clipbounds = NULL;
-
-    const int start = wc->start;
-    const int stop = wc->stop;
-    const int width = stop - start + 1;
-    if (wc->actionbits & (AC_NEWFLOOR | AC_NEWCEILING | AC_TOPSIL | AC_BOTTOMSIL | AC_MIDTEXTURE | AC_FOFSIDE))
-    {
-        wc->clipbounds = vd.lastsegclip - start;
-        vd.lastsegclip += width;
-    }
-    if ((wc->actionbits & AC_MIDTEXTURE) || (wc->actionbits & AC_FOFSIDE))
-    {
-        // lighting + column
-        D_memset(vd.lastsegclip, 255, sizeof(*vd.lastsegclip)*width);
-        vd.lastsegclip += width;
-    }
 }
 
 //
