@@ -273,7 +273,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
     const int start = segl->start * 2;
     const int stop = segl->stop * 2;
     int x;
-    unsigned miplevel = 0;
+    short miplevel = 0;
 
     drawtex_t *tex;
 
