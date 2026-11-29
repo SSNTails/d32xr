@@ -1240,6 +1240,7 @@ void DRAW_Compatibility (void)
 		RemoveDistortionFilters();	// Normalize the line table to get rid of the three-pixel shift.
 
 		I_SetThreadLocalVar(DOOMTLS_COLORMAP, dc_colormaps);
+		I_SetThreadLocalVar(DOOMTLS_FRAMEBUFFER, viewportbuffer);
 
 		DrawFillRect(0, 0, 320, 8, border_color);
 		DrawFillRect(0, 216, 320, 8, border_color);
@@ -1608,6 +1609,7 @@ void DRAW_Disclaimer (void)
 		{
 			viewportbuffer = (pixel_t*)I_FrameBuffer();
 			I_SetThreadLocalVar(DOOMTLS_COLORMAP, dc_colormaps);
+			I_SetThreadLocalVar(DOOMTLS_FRAMEBUFFER, viewportbuffer);
 			BufferedDrawSprite(SPR_PLAY, 1 + ((screenCount>>4) & 1), 0, 64, 160, false);
 		}
 		else
@@ -1623,6 +1625,7 @@ void DRAW_Disclaimer (void)
 
 		viewportbuffer = (pixel_t*)I_FrameBuffer();
 		I_SetThreadLocalVar(DOOMTLS_COLORMAP, dc_colormaps);
+		I_SetThreadLocalVar(DOOMTLS_FRAMEBUFFER, viewportbuffer);
 		BufferedDrawSprite(SPR_PLAY, 11 + ((screenCount>>2) & 3), 2, 64, 160 + (Xpos<<3), true);
 	}
 
