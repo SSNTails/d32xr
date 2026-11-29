@@ -2582,7 +2582,7 @@ const fixed_t finetangent_[4096] = {
 
 };
 
-const unsigned short finesine__[FINEANGLES/4] = {
+const unsigned short finesine_[FINEANGLES/4] = {
 25,75,125,175,226,276,326,376,
 427,477,527,578,628,678,728,779,
 829,879,929,980,1030,1080,1130,1181,
@@ -2845,7 +2845,6 @@ const unsigned short finesine__[FINEANGLES/4] = {
 
 #ifdef MARS
 // cache-through access
-const unsigned short* finesine_ = (const unsigned short* const)(&finesine__[0 + 0x20000000 / sizeof(unsigned short)]);
 const angle_t* tantoangle = (const angle_t* const)(&tantoangle_[0 + 0x20000000 / sizeof(angle_t)]);
 
 fixed_t finetangent(angle_t angle) {
@@ -2861,7 +2860,7 @@ fixed_t finesine(angle_t angle) {
 	angle &= FINEMASK;
 	q = angle / (FINEANGLES / 4);
 	o = offset[q];
-	s = (const unsigned short *)((uintptr_t)finesine_ + o * (FINEANGLES / 32)); // *= 256
+	s = (const unsigned short *)((uintptr_t)finesine_ + 0x20000000 + o * (FINEANGLES / 32)); // cache-through, *= 256
 	if (q & 1)
 		angle = ~angle;
 
