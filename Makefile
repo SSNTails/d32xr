@@ -49,7 +49,7 @@ ASFLAGS += --defsym WADBASE=$(BINSIZE)
 MARSHWCFLAGS := $(CCFLAGS)
 MARSHWCFLAGS += -O1 -fno-lto
 
-release: CCFLAGS += -Os -fomit-frame-pointer -ffast-math -funroll-loops -fno-align-loops -fno-align-jumps -fno-align-labels
+release: CCFLAGS += -Os -fomit-frame-pointer -ffast-math -funroll-loops
 release: CCFLAGS += -fno-common -ffunction-sections -fdata-sections -flto
 release: LDFLAGS += -flto=3
 
