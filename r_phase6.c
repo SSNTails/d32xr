@@ -56,11 +56,11 @@ typedef struct
 #ifndef SIMPLELIGHT
     int lightsub, lightcoef;
 #endif
-    fixed_t scalestep, uoffset;
-    fixed_t uzstep, uz;
+    fixed_t scalestep;
+    fixed_t uoffset, uzstep, uz;
     drawtex_t tex[2];
 #if MIPLEVELS > 1   
-    unsigned minmip, maxmip;
+    VINT minmip, maxmip;
 #endif
 } seglocal_t;
 
@@ -293,7 +293,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
     else {
         do
         {
-            fixed_t r, l;
+            fixed_t u;
             int floorclipx, ceilingclipx;
             fixed_t scale2;
             unsigned iscale;
@@ -316,7 +316,6 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
             scale2 = scalefrac;
             scalefrac += lseg->scalestep;
 
-            l = uz;
             uz += lseg->uzstep;
 
             //
@@ -397,11 +396,11 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
 
         // calculate texture offset: only bits 16..23 are used, so the
         // product may wrap
-        r = FixedMul(l, (int)iscale);
-        r = ((unsigned)(lseg->uoffset + r) >> FRACBITS) & 0xff; // colnum
+        u = FixedMul(uz, (int)iscale);
+        u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
 
         if (csegcolmask)
-                *(uint16_t *)&csegcolmask[x] = (texturelight & ~0xff) | r;
+                *(uint16_t *)&csegcolmask[x] = (texturelight & ~0xff) | u;
 
 #if MIPLEVELS > 1
             // other texture drawing info
@@ -413,7 +412,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
 #endif
 
             for (tex = lseg->first; tex < lseg->last; tex++)
-                R_DrawTexture(x/2, iscale, r, scale2, floorclipx, ceilingclipx, texturelight, tex, miplevel);
+                R_DrawTexture(x/2, iscale, u, scale2, floorclipx, ceilingclipx, texturelight, tex, miplevel);
         } while (++x, ++x <= stop);
     }
 }
