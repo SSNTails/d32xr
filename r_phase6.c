@@ -316,8 +316,6 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
             scale2 = scalefrac;
             scalefrac += lseg->scalestep;
 
-            uz += lseg->uzstep;
-
             //
             // get ceilingclipx and floorclipx from clipbounds
             //
@@ -397,6 +395,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
         // calculate texture offset: only bits 16..23 are used, so the
         // product may wrap
         u = FixedMul(uz, (int)iscale);
+        uz += lseg->uzstep;
         u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
 
         if (csegcolmask)

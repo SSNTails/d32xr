@@ -617,7 +617,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
    segl->m_texturemid  = m_texturemid;
    segl->fof_texturemid = fof_texturemid;
    segl->seglightlevel = (lightshift << 8) | f_lightlevel;
-   segl->uoffset       = textureoffset - 2; // TODO: TEMPORARY FIX
+   segl->uoffset       = textureoffset;
    if (f_floorpic != 0xff)
    {
          segl->floorpicnum = flattranslation[f_floorpic];
