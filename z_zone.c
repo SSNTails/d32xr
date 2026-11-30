@@ -43,8 +43,8 @@ memzone_t *Z_InitZone (byte *base, int size)
 	zone->blocklist.size = size - 8;
 	zone->blocklist.tag = 0;
 	zone->blocklist.id = ZONEID;
-	zone->blocklist.next = NULL;
-	zone->blocklist.prev = NULL;
+	zone->blocklist.next = LPTR_TO_SPTR(NULL);
+	zone->blocklist.prev = LPTR_TO_SPTR(NULL);
 #ifndef MARS
 	zone->blocklist.lockframe = -1;
 #endif
@@ -104,7 +104,7 @@ void Z_Free2 (memzone_t *memzone, void *ptr)
 #endif
 
 	// merge with adjacent blocks
-	adj = block->prev;
+	adj = SPTR_TO_LPTR(block->prev);
 	if (adj && !adj->tag)
 	{
 		adj->next = block->next;
@@ -112,19 +112,20 @@ void Z_Free2 (memzone_t *memzone, void *ptr)
 		if (memzone != mainzone && adj->next == NULL)
 			CONS_Printf("Null adj->next for block size %d", block->size);
 #endif
-		adj->next->prev = adj; // If adj->next is null and not mainzone...
+		if (adj->next)
+			((memblock_t *)SPTR_TO_LPTR(adj->next))->prev = LPTR_TO_SPTR(adj);
 		adj->size += block->size;
 		if (memzone->rover == block)
 			memzone->rover = adj;
 		block = adj;
 	}
 
-	adj = block->next;
+	adj = SPTR_TO_LPTR(block->next);
 	if (adj && !adj->tag)
 	{
 		block->next = adj->next;
 		if (block->next)
-			block->next->prev = block;
+			((memblock_t *)SPTR_TO_LPTR(block->next))->prev = LPTR_TO_SPTR(block);
 		block->size += adj->size;
 		if (memzone->rover == adj)
 			memzone->rover = block;
@@ -183,7 +184,7 @@ Z_CheckHeap (memzone);	/* DEBUG */
 		if (base->tag)
 			rover = base;
 		else
-			rover = base->next;
+			rover = SPTR_TO_LPTR(base->next);
 			
 		if (!rover)
 			goto backtostart;
@@ -191,7 +192,7 @@ Z_CheckHeap (memzone);	/* DEBUG */
 		if (rover->tag)
 		{
 		/* hit an in use block, so move base past it */
-			base = rover->next;
+			base = SPTR_TO_LPTR(rover->next);
 			if (!base)
 			{
 backtostart:
@@ -222,11 +223,11 @@ backtostart:
 		new = (memblock_t *) ((byte *)base + size );
 		new->size = extra;
 		new->tag = 0;		/* free block */
-		new->prev = base;
+		new->prev = LPTR_TO_SPTR(base);
 		new->next = base->next;
 		if (new->next)
-			new->next->prev = new;
-		base->next = new;
+			((memblock_t *)SPTR_TO_LPTR(new->next))->prev = LPTR_TO_SPTR(new);
+		base->next = LPTR_TO_SPTR(new);
 		base->size = size;
 	}
 	
@@ -239,7 +240,7 @@ backtostart:
 #ifndef MARS
 	base->lockframe = -1;
 #endif	
-	memzone->rover = base->next;	/* next allocation will start looking here */
+	memzone->rover = SPTR_TO_LPTR(base->next);	/* next allocation will start looking here */
 	if (!memzone->rover)
 		memzone->rover = &memzone->blocklist;
 		
@@ -276,7 +277,7 @@ void Z_FreeTags (memzone_t *memzone)
 	
 	for (block = &memzone->blocklist ; block ; block = next)
 	{
-		next = block->next;		/* get link before freeing */
+		next = SPTR_TO_LPTR(block->next);		/* get link before freeing */
 		if (!block->tag)
 			continue;			/* free block */
 		if (block->tag == PU_LEVEL || block->tag == PU_LEVSPEC)
@@ -304,7 +305,7 @@ memblock_t	*checkblock;
 void Z_CheckHeap (memzone_t *memzone)
 {
 	
-	for (checkblock = &memzone->blocklist ; checkblock; checkblock = checkblock->next)
+	for (checkblock = &memzone->blocklist ; checkblock; checkblock = SPTR_TO_LPTR(checkblock->next))
 	{
 		if (!checkblock->next)
 		{
@@ -314,9 +315,9 @@ void Z_CheckHeap (memzone_t *memzone)
 			continue;
 		}
 		
-		if ( (byte *)checkblock + checkblock->size != (byte *)checkblock->next)
+		if ( (byte *)checkblock + checkblock->size != (byte *)SPTR_TO_LPTR(checkblock->next))
 			I_Error ("Z_CheckHeap: block size does not touch the next block\n");
-		if ( checkblock->next->prev != checkblock)
+		if ( !checkblock->next || ((memblock_t *)SPTR_TO_LPTR(checkblock->next))->prev != LPTR_TO_SPTR(checkblock))
 			I_Error ("Z_CheckHeap: next block doesn't have proper back link\n");
 	}
 }
@@ -332,7 +333,7 @@ void Z_DumpHeap(memzone_t *memzone, int skipCount)
 	int i = 0;
 
 	memblock_t *block;
-	for (block = &memzone->blocklist; block; block = block->next)
+	for (block = &memzone->blocklist; block; block = SPTR_TO_LPTR(block->next))
 	{
 		if (i < skipCount)
 		{
@@ -371,7 +372,7 @@ void Z_DumpHeap(memzone_t *memzone, int skipCount)
 	int i = 0;
 
 	memblock_t *block;
-	for (block = &memzone->blocklist; block; block = block->next)
+	for (block = &memzone->blocklist; block; block = SPTR_TO_LPTR(block->next))
 	{
 		if (i < skipCount)
 		{
@@ -434,7 +435,7 @@ int Z_FreeMemory (memzone_t *memzone)
 	int			free;
 	
 	free = 0;
-	for (block = &memzone->blocklist ; block ; block = block->next)
+	for (block = &memzone->blocklist ; block ; block = SPTR_TO_LPTR(block->next))
 		if (!block->tag)
 			free += block->size;
 	return free;
@@ -453,7 +454,7 @@ int Z_LargestFreeBlock(memzone_t *memzone)
 	int			free;
 	
 	free = 0;
-	for (block = &memzone->blocklist ; block ; block = block->next)
+	for (block = &memzone->blocklist ; block ; block = SPTR_TO_LPTR(block->next))
 		if (!block->tag)
 			if (block->size > free) free = block->size;
 	return free;
@@ -472,7 +473,7 @@ void Z_ForEachBlock(memzone_t *memzone, memblockcall_t cb, void *p)
 
 	for (block = &memzone->blocklist ; block ; block = next)
 	{
-		next = block->next;
+		next = SPTR_TO_LPTR(block->next);
 		if (block->tag)
 			cb((byte *)block + sizeof(memblock_t), p);
 	}
@@ -492,7 +493,7 @@ int Z_FreeBlocks(memzone_t* memzone)
 
 	for (block = &memzone->blocklist; block; block = next)
 	{
-		next = block->next;
+		next = SPTR_TO_LPTR(block->next);
 		if (!block->tag)
 			total += block->size;
 	}
