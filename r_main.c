@@ -1178,6 +1178,7 @@ void R_SetupLevel(int gamezonemargin, char *background, int border_type)
 
 	if (IsTitleScreen()) {
 		Mars_ClearLetterBox();
+		Mars_LoadH32Border();
 		R_SetViewportSize(VIEWPORT_H32);
 	}
 	else {

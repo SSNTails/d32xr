@@ -685,6 +685,7 @@ no_cmd:
         dc.w    set_shadow_highlight - prireqtbl  /* 0x25 */
         dc.w    set_video_config - prireqtbl      /* 0x26 */
         dc.w    clear_letterbox - prireqtbl       /* 0x27 */
+        dc.w    setup_h32_border - prireqtbl      /* 0x28 */
 
 | process request from Secondary SH2
 handle_sec_req:
@@ -1899,6 +1900,50 @@ load_md_palettes:
 
 
 
+setup_h32_border:
+        move.w  #0x2700,sr          /* disable ints */
+
+        move.l  a0,-(sp)
+        move.l  a1,-(sp)
+        move.l  a3,-(sp)
+        move.l  d0,-(sp)
+        move.l  d1,-(sp)
+
+        lea     0xC00004,a0
+        lea     0xC00000,a1
+        move.w  #0x8F02,(a0)
+
+        move.l  #0x11111111,d0          /* Left-border sprite pixels */
+        |move.l  #0x48000000,(a0)        /* Write VRAM address 0x0800 */
+        |move.l  #0x41000000,(a0)        /* Write VRAM address 0x100 */
+        move.l  #0x58000000,(a0)        /* Write VRAM address 0x1800 */
+        lea     h32_left_edge_sprites,a3
+        move.w  #13,d1
+1:
+        move.l  (a3)+,(a1)              /* Copy eight pixels from the source */
+        dbra    d1,1b
+2:
+        |move.l  #0x4A000000,(a0)        /* Write VRAM address 0x0A00 */
+        move.l  #0x41000000,(a0)        /* Write VRAM address 0x100 */
+        move.w  #31,d1
+3:
+        move.l  d0,(a1)                 /* Create left-border tiles, or erase them */
+        dbra    d1,3b
+4:
+        move.w  #0,0xA15120         /* done */
+
+        move.l  (sp)+,d1
+        move.l  (sp)+,d0
+        move.l  (sp)+,a3
+        move.l  (sp)+,a1
+        move.l  (sp)+,a0
+
+        move.w  #0x2000,sr          /* enable ints */
+
+        bra     main_loop
+
+
+
 setup_letterbox:
         lea     0xC00004,a0
         lea     0xC00000,a1
@@ -2176,16 +2221,23 @@ clear_letterbox:
         lea     0xC00000,a1
 
         move.w  #0x8F02,(a0)
+        move.w  #0x9200,(a0) /* reg 18 = W Pos V = top */
         moveq   #0,d0
 
         move.l  #0x40000000,(a0)        /* Write VRAM address 0x000 */
-        move.w  #256,d1
+        move.w  #63,d1
 0:
         move.l  d0,(a1)                 /* Erase four bytes */
         dbra    d1,0b
 
         move.l  #0x41800000,(a0)        /* Write VRAM address 0x180 */
-        move.w  #928,d1
+        move.w  #287,d1
+0:
+        move.l  d0,(a1)                 /* Erase four bytes */
+        dbra    d1,0b
+
+        move.l  #0x48000000,(a0)        /* Write VRAM address 0x800 */
+        move.w  #255,d1
 0:
         move.l  d0,(a1)                 /* Erase four bytes */
         dbra    d1,0b

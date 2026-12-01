@@ -893,6 +893,8 @@ void START_LevelSelect (void)
 		I_FillFrameBuffer(COLOR_THRU);
 		UpdateBuffer();
 	}
+
+	Mars_ClearLetterBox();
 }
 
 #ifdef MEMDEBUG

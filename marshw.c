@@ -978,6 +978,13 @@ void Mars_ClearLetterBox(void)
 }
 
 
+void Mars_LoadH32Border(void)
+{
+	while (MARS_SYS_COMM0);
+	MARS_SYS_COMM0 = 0x2800;
+}
+
+
 void Mars_LoadLetterBox(void *tiles_ptr, int tiles_size, void *sprites_ptr, int sprites_size,
 		void *palette_ptr, int palette_size)
 {
