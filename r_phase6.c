@@ -68,7 +68,6 @@ extern boolean sky_md_layer;
 
 static char seg_lock = 0;
 
-static void R_DrawTexture(int x, unsigned iscale, int colnum, fixed_t scale2, int floorclipx, int ceilingclipx, unsigned light, drawtex_t *tex, int miplevel) ATTR_DATA_CACHE_ALIGN;
 static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 static void R_SetupDrawTexture(drawtex_t *drawtex, texture_t *tex, fixed_t texturemid, fixed_t topheight, fixed_t bottomheight) ATTR_DATA_CACHE_ALIGN;
 
@@ -76,89 +75,6 @@ static void R_LockSeg(void) ATTR_DATA_CACHE_ALIGN;
 static void R_UnlockSeg(void) ATTR_DATA_CACHE_ALIGN;
 void R_SegCommands(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
-//
-// Render a wall texture as columns
-//
-static void R_DrawTexture(int x, unsigned iscale, int colnum, fixed_t scale2, int floorclipx, int ceilingclipx, unsigned light, drawtex_t *tex, int miplevel)
-{
-    fixed_t top, bottom;
-
-    top = FixedMul(scale2, tex->topheight)>>FRACBITS;
-    bottom = FixedMul(scale2, tex->bottomheight)>>FRACBITS;
-
-    top = centerY - top;
-    if (top < ceilingclipx)
-        top = ceilingclipx;
-
-    bottom = centerY - bottom;
-    if (bottom > floorclipx)
-        bottom = floorclipx;
-
-#if MIPLEVELS <= 1
-    miplevel = 0;
-#endif
-
-    // column has no length?
-    if (top < bottom)
-    {
-        VINT mipcolnum;
-        drawmip_t *mip;
-        fixed_t frac;
-#ifdef MARS
-        inpixel_t* src;
-#else
-        pixel_t* src;
-#endif
-
-        colnum &= tex->widthmask;
-        mipcolnum = colnum;
-        mipcolnum &= tex->widthmask;
-        frac = tex->texturemid - (centerY - top) * iscale;
-
-#if MIPLEVELS > 1
-        if (miplevel > tex->maxmip)
-            miplevel = tex->maxmip;
-        if (miplevel > 0) {
-            unsigned m = miplevel;
-            do {
-                frac >>= 1;
-                mipcolnum >>= 1;
-                iscale >>= 1;
-            } while (--m);
-        }
-#endif
-
-        // CALICO: Jaguar-specific GPU blitter input calculation starts here.
-        // We invoke a software column drawer instead.
-        mip = &tex->mip[miplevel];
-        src = mip->data + mipcolnum * mip->height;
-
-#ifdef USE_DECALS
-        if (mip->numdecals > 0)
-        {
-            // decals/composite textures
-            if (mip->lastcol == colnum)
-            {
-                src = mip->columncache;
-            }
-            else
-            {
-                boolean decaled;
-
-                decaled = R_CompositeColumn(colnum, mip->numdecals, mip->decals,
-                    src, mip->columncache, mip->height, miplevel);
-                if (decaled)
-                {
-                    src = mip->columncache;
-                    mip->lastcol = colnum;
-                }
-            }
-        }
-#endif
-
-        mip->drawcol(x, top, bottom-1, light, frac, iscale, src, mip->height);
-    }
-}
 
 ATTR_DATA_CACHE_ALIGN
 static void R_Draw32XSky(const int top, const int bottom, const int x, drawcol_t draw32xsky, drawskycol_t drawmdsky)
@@ -237,13 +153,20 @@ static void R_Draw32XSky(const int top, const int bottom, const int x, drawcol_t
 static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
 {
     viswall_t* segl = lseg->segl;
+    fixed_t scalefrac = segl->scalefrac;
+#ifdef MARS
+    // start the first column's divide early
+    SH2_DIVU_DVSR = scalefrac; // set 32-bit divisor
+    SH2_DIVU_DVDNTH =  0;      // high long of 64-bit dividend
+    SH2_DIVU_DVDNTL = -1;      // low long, starts the divide
+#endif
 
-    #ifdef MDSKY
+#ifdef MDSKY
     drawskycol_t drawmdsky;
-    #endif
+#endif
     drawcol_t draw32xsky;
 
-    #ifdef MDSKY
+#ifdef MDSKY
     if (sky_32x_layer) {
         draw32xsky = (segl->actionbits & AC_ADDSKY|| segl->actionbits & AC_ADDFLOORSKY) != 0 ? draw32xskycol : NULL;
         drawmdsky = NULL;
@@ -252,11 +175,10 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
         drawmdsky = (segl->actionbits & AC_ADDSKY|| segl->actionbits & AC_ADDFLOORSKY) != 0 ? drawskycol : NULL;
         draw32xsky = NULL;
     }
-    #else
+#else
     draw32xsky = (segl->actionbits & AC_ADDSKY|| segl->actionbits & AC_ADDFLOORSKY) != 0 ? draw32xskycol : NULL;
-    #endif
+#endif
 
-    fixed_t scalefrac = segl->scalefrac;
     fixed_t uz = lseg->uz;
 
     const int floorheight = segl->floorheight;
@@ -278,7 +200,6 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
     drawtex_t *tex;
 
     char *restrict csegcolmask = ((segl->actionbits & AC_MIDTEXTURE) || (segl->actionbits & AC_FOFSIDE)) ? (char *)(segl->clipbounds + 1) + (stop - start) : NULL;
-
     char *restrict cclipbounds = (char*)clipbounds;
 
     x = start;
@@ -286,7 +207,7 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
         do {
             if (x < 70 || x > 240) {
                 int sky_y = (viewportHeight-136);
-                R_Draw32XSky(sky_y, sky_y + 32, x/2, draw32xsky, drawmdsky);
+                R_Draw32XSky(sky_y, sky_y + 32, x >> 1, draw32xsky, drawmdsky);
             }
         } while (++x, ++x <= stop);
     }
@@ -294,65 +215,47 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
         do
         {
             fixed_t u;
-            int floorclipx, ceilingclipx;
-            fixed_t scale2;
+            unsigned clip;
             unsigned iscale;
 
-#ifdef MARS
-            volatile int32_t t;
-            __asm volatile (
-            "mov #-128, r0\n\t"
-            "add r0, r0 /* r0 is now 0xFFFFFF00 */ \n\t"
-            "mov #0, %0\n\t"
-            "mov.l %0, @(16, r0) /* set high bits of the 64-bit dividend */ \n\t"
-            "mov.l %1, @(0, r0) /* set 32-bit divisor */ \n\t"
-            "mov #-1, %0\n\t"
-            "mov.l %0, @(20, r0) /* set low  bits of the 64-bit dividend, start divide */\n\t"
-            : "=&r" (t) : "r" (scalefrac) : "r0");
-#else
-            fixed_t scale = scalefrac;
-#endif
-
-            scale2 = scalefrac;
-            scalefrac += lseg->scalestep;
-
-            //
-            // get ceilingclipx and floorclipx from clipbounds
-            //
-            ceilingclipx = *(uint16_t *)&cclipbounds[x];
-            floorclipx = ceilingclipx & 0x00ff;
-            ceilingclipx = (unsigned)ceilingclipx >> 8;
+            // ceilingclipx and floorclipx, unpacked per texture
+            clip = *(uint16_t *)&cclipbounds[x];
 
             //
             // sky mapping
             //
-            #ifdef MDSKY
+#ifdef MDSKY
             if (draw32xsky || drawmdsky)
-            #else
+#else
             if (draw32xsky)
-            #endif
+#endif
             {
+                //
+                // get ceilingclipx and floorclipx from clipbounds
+                //
+                fixed_t floorclipx = clip & 0x00ff;
+                fixed_t ceilingclipx = clip >> 8;
                 int top, bottom;
 
                 if (segl->actionbits & AC_ADDSKY) {
                     top = ceilingclipx;
-                    bottom = FixedMul(scale2, ceilingheight)>>FRACBITS;
+                    bottom = FixedMul(scalefrac, ceilingheight)>>FRACBITS;
                     bottom = centerY - bottom;
                     if (bottom > floorclipx)
                         bottom = floorclipx;
 
                     if (top < bottom)
-                        R_Draw32XSky(top, bottom, x/2, draw32xsky, drawmdsky);
+                        R_Draw32XSky(top, bottom, x >> 1, draw32xsky, drawmdsky);
                 }
                 if (segl->actionbits & AC_ADDFLOORSKY) {
                     bottom = floorclipx;
-                    top = FixedMul(scale2, floorheight)>>FRACBITS;
+                    top = FixedMul(scalefrac, floorheight)>>FRACBITS;
                     top = centerY - top;
                     if (top < ceilingclipx)
                         top = ceilingclipx;
 
                     if (top < bottom)
-                        R_Draw32XSky(top, bottom, x/2, draw32xsky, drawmdsky);
+                        R_Draw32XSky(top, bottom, x >> 1, draw32xsky, drawmdsky);
                 }
             }
 
@@ -374,32 +277,27 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
 #endif
 
 #ifdef MARS
-#ifdef WALLDRAW2X
-            __asm volatile (
-                "mov #-128, r0\n\t"
-                "add r0, r0 /* r0 is now 0xFFFFFF00 */ \n\t"
-                "mov.l @(20, r0), %0 /* get 32-bit quotient */ \n\t"
-                "shar %0\n\t"
-                : "=r" (iscale) : : "r0");
-#else
-            __asm volatile (
-                "mov #-128, r0\n\t"
-                "add r0, r0 /* r0 is now 0xFFFFFF00 */ \n\t"
-                "mov.l @(20, r0), %0 /* get 32-bit quotient */ \n\t"
-                : "=r" (iscale) : : "r0");
-#endif
+            iscale = SH2_DIVU_DVDNTL;
+            // the next column's divide runs during the rest of this one
+            SH2_DIVU_DVSR = scalefrac + lseg->scalestep; // set 32-bit divisor
+            SH2_DIVU_DVDNTH =  0;      // high long of 64-bit dividend
+            SH2_DIVU_DVDNTL = -1;      // low long, starts the divide
 #else
             iscale = 0xffffffffu / scale;
 #endif
 
-        // calculate texture offset: only bits 16..23 are used, so the
-        // product may wrap
-        u = FixedMul(uz, (int)iscale);
-        uz += lseg->uzstep;
-        u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
+#ifdef WALLDRAW2X
+            iscale >>= 1;
+#endif
 
-        if (csegcolmask)
-                *(uint16_t *)&csegcolmask[x] = (texturelight & ~0xff) | u;
+            // calculate texture offset: only bits 16..23 are used, so the
+            // product may wrap
+            u = FixedMul(uz, (int)iscale);
+            uz += lseg->uzstep;
+            u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
+
+            if (csegcolmask)
+                    *(uint16_t *)&csegcolmask[x] = (texturelight & ~0xff) | u;
 
 #if MIPLEVELS > 1
             // other texture drawing info
@@ -410,9 +308,74 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
                 lseg->minmip = miplevel;
 #endif
 
+            //
+            // draw the textures
+            //
+            tex = lseg->first;
+
             for (tex = lseg->first; tex < lseg->last; tex++)
-                R_DrawTexture(x/2, iscale, u, scale2, floorclipx, ceilingclipx, texturelight, tex, miplevel);
+            {
+                fixed_t top, bottom;
+                int floorclipx = clip & 0x00ff, ceilingclipx = clip >> 8;
+
+                top = FixedMul(scalefrac, tex->topheight)>>FRACBITS;
+                bottom = FixedMul(scalefrac, tex->bottomheight)>>FRACBITS;
+
+                top = centerY - top;
+                if (top < ceilingclipx)
+                    top = ceilingclipx;
+
+                bottom = centerY - bottom;
+                if (bottom > floorclipx)
+                    bottom = floorclipx;
+
+                // column has no length?
+                if (top < bottom)
+                {
+                    VINT texcolnum, mipcolnum;
+    #if MIPLEVELS > 1
+                    unsigned m = miplevel;
+    #endif
+                    unsigned texiscale = iscale;
+                    drawmip_t *mip;
+                    fixed_t frac;
+    #ifdef MARS
+                    inpixel_t* src;
+    #else
+                    pixel_t* src;
+    #endif
+
+                    texcolnum = u & tex->widthmask;
+                    mipcolnum = texcolnum;
+                    frac = tex->texturemid - (centerY - top) * iscale;
+                    mip = tex->mip;
+
+    #if MIPLEVELS > 1
+                    if (m > (unsigned)tex->maxmip)
+                        m = tex->maxmip;
+                    if (m > 0) {
+                        unsigned i = m;
+                        do {
+                            frac >>= 1;
+                            mipcolnum >>= 1;
+                            texiscale >>= 1;
+                            mip++;
+    #ifdef MARS
+                            // keep GCC from folding the increments into mip + m*28 (mul.l)
+                            // and from spilling frac to the stack on every iteration
+                            __asm volatile ("" : "+r" (mip), "+r" (frac), "+r" (texiscale), "+r" (mipcolnum));
+    #endif
+                        } while (--i);
+                    }
+    #endif
+                    src = mip->data + mipcolnum * mip->height;
+
+                    mip->drawcol(x >> 1, top, bottom-1, texturelight, frac, texiscale, src, mip->height);
+                }
+            }
         } while (++x, ++x <= stop);
+
+        scalefrac += lseg->scalestep;
     }
 }
 
