@@ -1360,7 +1360,7 @@ extern	pixel_t	*screens[2];	/* [viewportWidth*viewportHeight];  */
 #define AIMINGTODY(a) ((finetangent((2048+(((int)a)>>ANGLETOFINESHIFT)) & FINEMASK)*160)>>FRACBITS)
 
 static void R_Setup (int displayplayer, visplane_t *visplanes_,
-	visplane_t **visplanes_hash_, VINT *vissectors_)
+	visplane_t **visplanes_hash_, VINT *vissectors_, int *viswallex_)
 {
 	VINT waterpal = 0;
 	int 		i;
@@ -1720,8 +1720,7 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 	vd.viswalls = (void*)tempbuf;
 	tempbuf += sizeof(*vd.viswalls) * MAXWALLCMDS / sizeof(*tempbuf);
 
-	vd.sortedvisplanes = (void *)tempbuf;
-	vd.gsortedvisplanes = NULL;
+	vd.viswallextras = viswallex_ + 1;
 
 	// re-use the openings array in VRAM
 	vd.gsortedsprites = (void *)(((intptr_t)vd.visplanes[1].open + 3) & ~3);
@@ -1733,6 +1732,8 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 
 	vd.lastvisplane = vd.visplanes + 1;		/* visplanes[0] is left empty */
 	vd.visplanes_hash = visplanes_hash_;
+
+	vd.gsortedvisplanes = NULL;
 
 #ifdef USE_DECALS
 	vd.columncache[0] = (uint8_t*)(((intptr_t)tempbuf + 3) & ~3);
@@ -1948,6 +1949,7 @@ void R_RenderPlayerView(int displayplayer)
 	__attribute__((aligned(16)))
 		visplane_t *visplanes_hash_[NUM_VISPLANES_BUCKETS];
 	VINT vissectors_[((MAXVISSSEC > MAXVISSPRITES ? MAXVISSSEC : MAXVISSPRITES) + 1) * 2];
+	int viswallex_[MAXWALLCMDS + 1] __attribute__((aligned(16)));
 
 	if (sky_in_view == 0) {
 		effects_flags &= (~EFFECTS_COPPER_SKY_IN_VIEW);
@@ -1956,7 +1958,7 @@ void R_RenderPlayerView(int displayplayer)
 
 	t_total = I_GetFRTCounter();
 
-	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_);
+	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_, viswallex_);
 
 	if (leveltime < 30 && IsLevelType(LevelType_Normal)) {
 		// Whole screen is black right now anyway

@@ -495,6 +495,9 @@ void Mars_Sec_R_WallPrep(void)
 
         for (; segl < last; segl++)
         {
+//#ifdef MARS
+//            Mars_ClearCacheLine(vd.viswallextras);
+//#endif
             R_WallLatePrep(segl, verts, &prev);
 
             R_SegLoop(segl, clipbounds);

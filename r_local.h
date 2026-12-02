@@ -898,6 +898,7 @@ __attribute__((aligned(16)))
 	/* */
 	viswall_t * volatile viswalls/*[MAXWALLCMDS] __attribute__((aligned(16)))*/;
 	viswall_t * volatile lastwallcmd;
+	int * volatile viswallextras; // Just a place to hold a pointer for gsortedvisplanes
 
 	/* */
 	/* sprites */
@@ -914,7 +915,6 @@ __attribute__((aligned(16)))
 	/* */
 	visplane_t		* volatile visplanes/*[MAXVISPLANES]*/, * volatile lastvisplane;
 	int * volatile gsortedvisplanes;
-	int * volatile sortedvisplanes;
 	visplane_t * volatile * visplanes_hash;
 
 	/* */

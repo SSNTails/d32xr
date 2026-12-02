@@ -592,8 +592,7 @@ static void Mars_R_SortPlanes(void)
     int i, numplanes;
     visplane_t* pl;
     __attribute__((aligned(16)))
-    int sortedvisplanes[MAXVISPLANES];
-    uint16_t *sortbuf = (uint16_t *)sortedvisplanes;
+    uint16_t *sortbuf = (uint16_t *)vd.gsortedvisplanes;
 
     i = 0;
     numplanes = 0;
@@ -612,11 +611,7 @@ static void Mars_R_SortPlanes(void)
         i += 2;
     }
 
-    D_isort(sortedvisplanes, numplanes);
-    vd.gsortedvisplanes = vd.sortedvisplanes;
-    for (i = 0; i < numplanes; i++) {
-        vd.gsortedvisplanes[i] = sortedvisplanes[i];
-    }
+    D_isort(vd.gsortedvisplanes, numplanes);
 }
 
 static void R_PreDrawPlanes(void)
@@ -634,6 +629,8 @@ static void R_PreDrawPlanes(void)
 
         if (vd.gsortedvisplanes == NULL)
         {
+            vd.gsortedvisplanes = vd.viswallextras;
+
             Mars_R_SplitPlanes();
 
             Mars_R_SortPlanes();
