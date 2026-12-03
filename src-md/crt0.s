@@ -173,6 +173,7 @@ _start:
 
 init_hardware:
         move.w  #0x8104,(0xC00004)      /* display off, vblank disabled */
+        move.b  #0,ctrl_port_ready      /* Skip controller reads on next vblank */
         move.w  (0xC00004),d0           /* read VDP Status reg */
 
 | init joyports
@@ -186,6 +187,7 @@ init_hardware:
         lea     0xC00000,a1
         move.w  #0x8004,(a0) /* reg 0 = /IE1 (no HBL INT), /M3 (enable read H/V cnt) */
         move.w  #0x8114,(a0) /* reg 1 = /DISP (display off), /IE0 (no VBL INT), M1 (DMA enabled), /M2 (V28 mode) */
+        move.b  #0,ctrl_port_ready      /* Skip controller reads on next vblank */
         move.w  #0x8230,(a0) /* reg 2 = Name Tbl A = 0xC000 */
         move.w  #0x8300,(a0) /* reg 3 = Name Tbl W = 0x0000 */
         move.w  #0x8407,(a0) /* reg 4 = Name Tbl B = 0xE000 */
@@ -220,6 +222,7 @@ init_hardware:
 
 | Clear CRAM
         move.l  #0x81048F01,(a0)        /* set reg 1 and reg 15 */
+        move.b  #0,ctrl_port_ready      /* Skip controller reads on next vblank */
         move.l  #0xC0000000,(a0)        /* write CRAM address 0 */
         moveq   #31,d3
 1:
@@ -3417,6 +3420,7 @@ init_vdp:
         lea     0xC00000,a1
         move.w  #0x8004,(a0) /* reg 0 = /IE1 (no HBL INT), /M3 (enable read H/V cnt) */
         move.w  #0x8114,(a0) /* reg 1 = /DISP (display off), /IE0 (no VBL INT), M1 (DMA enabled), /M2 (V28 mode) */
+        move.b  #0,ctrl_port_ready      /* Skip controller reads on next vblank */
         move.w  #0x8230,(a0) /* reg 2 = Name Tbl A = 0xC000 */
         move.w  #0x8300,(a0) /* reg 3 = Name Tbl W = 0x0000 */
         move.w  #0x8407,(a0) /* reg 4 = Name Tbl B = 0xE000 */
@@ -3480,6 +3484,7 @@ init_vdp:
 9:
 | Clear CRAM
         move.l  #0x81048F02,(a0)        /* set reg 1 and reg 15 */
+        move.b  #0,ctrl_port_ready      /* Skip controller reads on next vblank */
         move.l  #0xC0000000,(a0)        /* write CRAM address 0 */
         moveq   #31,d1
 1:
@@ -4150,6 +4155,12 @@ vert_blank:
 
 10:
         move.b  #1,need_bump_fm
+
+        cmpi.b  #0,ctrl_port_ready
+        beq.w   3f
+        |cmpi.b  #0,need_ctrl_int
+        |bne.w   3f
+
         move.b  #1,need_ctrl_int
 
         /* read controllers */
@@ -4198,6 +4209,8 @@ vert_blank:
         ||bsr     load_font    /* DLG */
         move.w  #0x8174,0xC00004    /* display on, vblank enabled, V28 mode */
 4:
+        move.b  #1,ctrl_port_ready
+        
         move.l  (sp)+,a2
         move.l  (sp)+,a1
         move.l  (sp)+,d3
@@ -4526,6 +4539,9 @@ hotplug_cnt:
 need_bump_fm:
         dc.b    1
 need_ctrl_int:
+        dc.b    0
+
+ctrl_port_ready:
         dc.b    0
 
 gamemode:

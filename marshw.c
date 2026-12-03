@@ -681,11 +681,13 @@ void Mars_DetectInputDevices(void)
 					if (!(val & BT_START)) {
 						val |= 0xF000;
 					}
+					button_start = BT_START;
 				}
 				else if (type == 8) {
 					if (!(val & XE_BT_START)) {
 						val |= 0xF000;
 					}
+					button_start = XE_BT_START;
 				}
 				else {
 					val |= 0xF000;
@@ -697,7 +699,6 @@ void Mars_DetectInputDevices(void)
 				button_decelerate = BT_MODE;
 				button_pan_left = BT_X;
 				button_pan_right = BT_Z;
-				button_start = BT_START;
 				button_mode = BT_MODE;
 				button_menu_next = BT_B;
 				button_menu_back = BT_A;
@@ -716,7 +717,7 @@ void Mars_DetectInputDevices(void)
 				next_buttons_released[i] = 0xF000;
 			}
 			else {
-				if ((val & 0xF000) != (previous_buttons[i] & 0xF000)) {
+				if (((val >> 12) & 0xF) != controller_id) {
 					// NOTE: These values only work for controller 1.
 					controller_id = (val >> 12) & 0xF;
 					//controltype = 0;
