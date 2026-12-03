@@ -68,7 +68,6 @@ extern boolean sky_md_layer;
 
 static char seg_lock = 0;
 
-static void R_DrawTexture(int x, unsigned iscale, int colnum, fixed_t scale2, int floorclipx, int ceilingclipx, unsigned light, drawtex_t *tex, int miplevel) ATTR_DATA_CACHE_ALIGN;
 static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 static void R_SetupDrawTexture(drawtex_t *drawtex, texture_t *tex, fixed_t texturemid, fixed_t topheight, fixed_t bottomheight) ATTR_DATA_CACHE_ALIGN;
 
@@ -81,83 +80,7 @@ void R_SegCommands(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 //
 static void R_DrawTexture(int x, unsigned iscale, int colnum, fixed_t scale2, int floorclipx, int ceilingclipx, unsigned light, drawtex_t *tex, int miplevel)
 {
-    fixed_t top, bottom;
-
-    top = FixedMul(scale2, tex->topheight)>>FRACBITS;
-    bottom = FixedMul(scale2, tex->bottomheight)>>FRACBITS;
-
-    top = centerY - top;
-    if (top < ceilingclipx)
-        top = ceilingclipx;
-
-    bottom = centerY - bottom;
-    if (bottom > floorclipx)
-        bottom = floorclipx;
-
-#if MIPLEVELS <= 1
-    miplevel = 0;
-#endif
-
-    // column has no length?
-    if (top < bottom)
-    {
-        VINT mipcolnum;
-        drawmip_t *mip;
-        fixed_t frac;
-#ifdef MARS
-        inpixel_t* src;
-#else
-        pixel_t* src;
-#endif
-
-        colnum &= tex->widthmask;
-        mipcolnum = colnum;
-        mipcolnum &= tex->widthmask;
-        frac = tex->texturemid - (centerY - top) * iscale;
-
-#if MIPLEVELS > 1
-        if (miplevel > tex->maxmip)
-            miplevel = tex->maxmip;
-        if (miplevel > 0) {
-            unsigned m = miplevel;
-            do {
-                frac >>= 1;
-                mipcolnum >>= 1;
-                iscale >>= 1;
-            } while (--m);
-        }
-#endif
-
-        // CALICO: Jaguar-specific GPU blitter input calculation starts here.
-        // We invoke a software column drawer instead.
-        mip = &tex->mip[miplevel];
-        src = mip->data + mipcolnum * mip->height;
-
-#ifdef USE_DECALS
-        if (mip->numdecals > 0)
-        {
-            // decals/composite textures
-            if (mip->lastcol == colnum)
-            {
-                src = mip->columncache;
-            }
-            else
-            {
-                boolean decaled;
-
-                decaled = R_CompositeColumn(colnum, mip->numdecals, mip->decals,
-                    src, mip->columncache, mip->height, miplevel);
-                if (decaled)
-                {
-                    src = mip->columncache;
-                    mip->lastcol = colnum;
-                }
-            }
-        }
-#endif
-
-        mip->drawcol(x, top, bottom-1, light, frac, iscale, src, mip->height);
-    }
+    
 }
 
 ATTR_DATA_CACHE_ALIGN
@@ -392,13 +315,13 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
             iscale = 0xffffffffu / scale;
 #endif
 
-        // calculate texture offset: only bits 16..23 are used, so the
-        // product may wrap
-        u = FixedMul(uz, (int)iscale);
-        uz += lseg->uzstep;
-        u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
+            // calculate texture offset: only bits 16..23 are used, so the
+            // product may wrap
+            u = FixedMul(uz, (int)iscale);
+            uz += lseg->uzstep;
+            u = ((unsigned)(lseg->uoffset + u) >> FRACBITS) & 0xff; // colnum
 
-        if (csegcolmask)
+            if (csegcolmask)
                 *(uint16_t *)&csegcolmask[x] = (texturelight & ~0xff) | u;
 
 #if MIPLEVELS > 1
@@ -411,7 +334,66 @@ static void R_DrawSeg(seglocal_t *lseg, unsigned short *restrict clipbounds)
 #endif
 
             for (tex = lseg->first; tex < lseg->last; tex++)
-                R_DrawTexture(x/2, iscale, u, scale2, floorclipx, ceilingclipx, texturelight, tex, miplevel);
+            {
+                fixed_t top, bottom;
+
+                top = FixedMul(scale2, tex->topheight)>>FRACBITS;
+                bottom = FixedMul(scale2, tex->bottomheight)>>FRACBITS;
+
+                top = centerY - top;
+                if (top < ceilingclipx)
+                    top = ceilingclipx;
+
+                bottom = centerY - bottom;
+                if (bottom > floorclipx)
+                    bottom = floorclipx;
+
+            #if MIPLEVELS <= 1
+                miplevel = 0;
+            #endif
+
+                // column has no length?
+                if (top < bottom)
+                {
+                    VINT mipcolnum;
+                    unsigned texiscale = iscale;
+                    drawmip_t *mip;
+                    fixed_t frac;
+            #ifdef MARS
+                    inpixel_t* src;
+            #else
+                    pixel_t* src;
+            #endif
+
+                    mipcolnum = u & tex->widthmask;
+                    frac = tex->texturemid - (centerY - top) * iscale;
+
+#if MIPLEVELS > 1
+                    if (miplevel > tex->maxmip)
+                        miplevel = tex->maxmip;
+                    if (miplevel > 0) {
+                        unsigned i = miplevel;
+                        do {
+                            frac >>= 1;
+                            mipcolnum >>= 1;
+                            texiscale >>= 1;
+#ifdef MARS
+                            // keep GCC from folding the increments into mip + m*28 (mul.l)
+                            // and from spilling frac to the stack on every iteration
+                            __asm volatile ("" : "+r" (frac), "+r" (texiscale), "+r" (mipcolnum));
+#endif
+                        } while (--i);
+                    }
+#endif
+
+                    // CALICO: Jaguar-specific GPU blitter input calculation starts here.
+                    // We invoke a software column drawer instead.
+                    mip = &tex->mip[miplevel];
+                    src = mip->data + mipcolnum * mip->height;
+
+                    mip->drawcol(x>>1, top, bottom-1, texturelight, frac, texiscale, src, mip->height);
+                }
+            }
         } while (++x, ++x <= stop);
     }
 }
