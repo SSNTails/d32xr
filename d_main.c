@@ -973,79 +973,20 @@ void DRAW_LevelSelect (void)
 
 		// Draw text
 		V_DrawStringCenterWithColormap(&menuFont, 160, 32, "SELECT A STAGE", YELLOWTEXTCOLORMAP);
-
-		// Draw black lines
-		DrawLine(84+2, 56+2, 152, COLOR_BLACK, false);
-		DrawLine(84+2, 191+2, 152, COLOR_BLACK, false);
-		DrawLine(84+2, 56+3, 134, COLOR_BLACK, true);
-		DrawLine(235+2, 56+3, 134, COLOR_BLACK, true);
-
-		// Draw red lines
-		DrawLine(84+0, 56+0, 152, 0x23, false);
-		DrawLine(84+0, 191+0, 152, 0x23, false);
-		DrawLine(84+0, 56+1, 134, 0x23, true);
-		DrawLine(235+0, 56+1, 134, 0x23, true);
-
-		// Draw level picture
-		DrawJagobj(lvlsel_pic, (320-96)>>1, 72);
 	}
 
-	Mars_SetScrollPositions(0, screenCount >> 1, 0, 0);
+	//Mars_SetScrollPositions(0, screenCount >> 1, 0, 0);
 
 	// Scroll chevrons
-	uint16_t *lines = Mars_FrameBufferLines();
+	/*uint16_t *lines = Mars_FrameBufferLines();
 	uint16_t pixel_offset = (512>>1);
 	for (int i=0; i < 16; i++) {
 		lines[i] = pixel_offset + (15 - ((screenCount>>1) & 15));
 		lines[223-i] = pixel_offset + ((screenCount>>1) & 15);
 		pixel_offset += (352>>1);
-	}
-
-	// Move arrows
-	int arrow_offset = ((screenCount>>2) & 7) * (((screenCount>>2) & 0x8) == 0);
-	if (arrow_offset > 3) {
-		arrow_offset = 7 - arrow_offset;
-	}
+	}*/
 
 	pixel_t* background;
-
-	if ((((screenCount & 0x20) == 0) && ((screenCount & 0x2) == 0)) ||
-		(((screenCount & 0x20) != 0) && ((screenCount & 0x1E) == 0)))
-	{
-		// Clear left arrow
-		background = I_FrameBuffer() + (((320*112) + ((320-16)>>1)-96-4) >> 1);
-
-		for (int y=0; y < 29; y++) {
-			for (int x=0; x < (24>>3); x++) {
-				// Write 8 thru pixels
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-			}
-
-			background += (296>>1);
-		}
-
-		// Clear right arrow
-		background = I_FrameBuffer() + (((320*112) + ((320-16)>>1)+96-4) >> 1);
-
-		for (int y=0; y < 29; y++) {
-			for (int x=0; x < (24>>3); x++) {
-				// Write 8 thru pixels
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-				*background++ = COLOR_THRU_2;
-			}
-
-			background += (296>>1);
-		}
-
-		// Draw arrows
-		DrawJagobj(arrowl_pic, ((320-16)>>1)-96 - arrow_offset, 112);
-		DrawJagobj(arrowr_pic, ((320-16)>>1)+96 + arrow_offset, 112);
-	}
 
 	if (screenCount < 4 || ((copper_table_selection & 0xF) && (copper_table_selection & 0xF) < 3)) {
 		// Clear level name text
@@ -1070,78 +1011,6 @@ void DRAW_LevelSelect (void)
 			char act_string[6] = { 'A','C','T',' ','0','\0' };
 			act_string[4] += selected_map_info.act;
 			V_DrawStringCenterWithColormap(&menuFont, 160, 172, act_string, YELLOWTEXTCOLORMAP);
-		}
-	}
-
-	// Draw level picture
-	if (lvlsel_lump < 0) {
-		if ((copper_table_selection & 0xF) && (copper_table_selection & 0xF) < 3) {
-			background = I_FrameBuffer() + (((320*(72-2)) + ((320-96)>>1)-3) >> 1);
-
-			for (int y=0; y < 76; y++) {
-				for (int x=0; x < (104>>3); x++) {
-					// Write 8 thru pixels
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-				}
-
-				background += (216>>1);
-			}
-		}
-
-		DrawJagobj(lvlsel_static[((screenCount >> 2) % 3)], (320-96)>>1, 72);
-	}
-	else if ((copper_table_selection & 0xF) && (copper_table_selection & 0xF) < 8) {
-		uint16_t size_table[5] = { 2048, 3547, 4096, 3547, 2048 };
-		uint8_t x_offset_table[5] = { 2, 2, 3, 2, 2 };
-		uint8_t y_offset_table[5] = { 1, 2, 2, 2, 1 };
-
-		int size_index = (copper_table_selection & 0xF) - 1;
-		
-		if (size_index < 5) {
-			int x = ((320-96)>>1) - x_offset_table[size_index];
-			int y = 72 - y_offset_table[size_index];
-			fixed_t size_scale = FRACUNIT + size_table[size_index];
-
-			// 98 x 74
-			// 100 x 75
-			// 102 x 76
-			if (size_index >= 3) {
-				background = I_FrameBuffer() + (((320*(72-2)) + ((320-96)>>1)-3) >> 1);
-
-				for (int y=0; y < 76; y++) {
-					for (int x=0; x < (104>>3); x++) {
-						// Write 8 thru pixels
-						*background++ = COLOR_THRU_2;
-						*background++ = COLOR_THRU_2;
-						*background++ = COLOR_THRU_2;
-						*background++ = COLOR_THRU_2;
-					}
-
-					background += (216>>1);
-				}
-			}
-
-			DrawScaledJagobj(lvlsel_pic, x, y, size_scale, size_scale, I_OverwriteBuffer());
-		}
-		else {
-			background = I_FrameBuffer() + (((320*(72-2)) + ((320-96)>>1)-3) >> 1);
-
-			for (int y=0; y < 76; y++) {
-				for (int x=0; x < (104>>3); x++) {
-					// Write 8 thru pixels
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-					*background++ = COLOR_THRU_2;
-				}
-
-				background += (216>>1);
-			}
-
-			DrawJagobj(lvlsel_pic, (320-96)>>1, 72);
 		}
 	}
 
@@ -1177,6 +1046,60 @@ void DRAW_LevelSelect (void)
 				I_OverwriteBuffer());
 	}
 #endif
+
+	DrawFillRect(160, 32+12, 152, 56, 0x1F);
+
+	V_DrawValueLeft(&menuFont, 160+(8*0x0), 32+12, (ticrealbuttons >> 0x1F) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x1), 32+12, (ticrealbuttons >> 0x1E) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x2), 32+12, (ticrealbuttons >> 0x1D) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x3), 32+12, (ticrealbuttons >> 0x1C) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x4), 32+12, (ticrealbuttons >> 0x1B) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x5), 32+12, (ticrealbuttons >> 0x1A) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x6), 32+12, (ticrealbuttons >> 0x19) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x7), 32+12, (ticrealbuttons >> 0x18) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0x8), 32+12, (ticrealbuttons >> 0x17) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0x9), 32+12, (ticrealbuttons >> 0x16) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0xA), 32+12, (ticrealbuttons >> 0x15) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0xB), 32+12, (ticrealbuttons >> 0x14) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xC), 32+12, (ticrealbuttons >> 0x13) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xD), 32+12, (ticrealbuttons >> 0x12) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xE), 32+12, (ticrealbuttons >> 0x11) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xF), 32+12, (ticrealbuttons >> 0x10) & 1);
+
+	V_DrawValueLeft(&menuFont, 160+(8*0x0), 32+24, (ticrealbuttons >> 0xF) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x1), 32+24, (ticrealbuttons >> 0xE) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x2), 32+24, (ticrealbuttons >> 0xD) & 1);
+	V_DrawValueLeft(&menuFont, 160+(8*0x3), 32+24, (ticrealbuttons >> 0xC) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x4), 32+24, (ticrealbuttons >> 0xB) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x5), 32+24, (ticrealbuttons >> 0xA) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x6), 32+24, (ticrealbuttons >> 0x9) & 1);
+	V_DrawValueLeft(&menuFont, 168+(8*0x7), 32+24, (ticrealbuttons >> 0x8) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0x8), 32+24, (ticrealbuttons >> 0x7) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0x9), 32+24, (ticrealbuttons >> 0x6) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0xA), 32+24, (ticrealbuttons >> 0x5) & 1);
+	V_DrawValueLeft(&menuFont, 176+(8*0xB), 32+24, (ticrealbuttons >> 0x4) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xC), 32+24, (ticrealbuttons >> 0x3) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xD), 32+24, (ticrealbuttons >> 0x2) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xE), 32+24, (ticrealbuttons >> 0x1) & 1);
+	V_DrawValueLeft(&menuFont, 184+(8*0xF), 32+24, (ticrealbuttons >> 0x0) & 1);
+
+	V_DrawStringRightWithColormap(&menuFont, 256, 32+36, "AX:", YELLOWTEXTCOLORMAP);
+	V_DrawStringRightWithColormap(&menuFont, 256, 32+48, "AY:", YELLOWTEXTCOLORMAP);
+	V_DrawStringRightWithColormap(&menuFont, 256, 32+60, "AT:", YELLOWTEXTCOLORMAP);
+
+	if (ticrealanalogx < 0) {
+		V_DrawStringRight(&menuFont, 264, 32+36, "-");
+	}
+	if (ticrealanalogy < 0) {
+		V_DrawStringRight(&menuFont, 264, 32+48, "-");
+	}
+	if (ticrealanalogt < 0) {
+		V_DrawStringRight(&menuFont, 264, 32+60, "-");
+	}
+
+	V_DrawValueLeft(&menuFont, 272, 32+36, D_abs(ticrealanalogx));
+	V_DrawValueLeft(&menuFont, 272, 32+48, D_abs(ticrealanalogy));
+	V_DrawValueLeft(&menuFont, 272, 32+60, D_abs(ticrealanalogt));
 }
 
 /*============================================================================= */

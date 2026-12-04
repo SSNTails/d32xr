@@ -707,22 +707,25 @@ void Mars_DetectInputDevices(void)
 				button_cheat = 0;
 			}
 
-			next_buttons_pressed[i] = 0;
-			next_buttons_released[i] = 0;
-
 			if ((val & 0xF000) == 0xF000) {
 				// No controller found.
-				previous_buttons[i] = 0xF000;
-				next_buttons_pressed[i] = 0xF000;
-				next_buttons_released[i] = 0xF000;
+				previous_buttons[i] = 0x8000;
+				next_buttons_pressed[i] = 0x8000;
+				next_buttons_released[i] = 0x8000;
+				val &= 0x0FFF;
+				val |= 0x8000;
 			}
 			else {
 				if (((val >> 12) & 0xF) != controller_id) {
 					// NOTE: These values only work for controller 1.
-					controller_id = (val >> 12) & 0xF;
+					val &= 0x0FFF;
+					val |= 0x8000;
+					controller_id = 8;
 					//controltype = 0;
 					UpdateControllerInputs();
 				}
+				val &= 0x0FFF;
+				val |= 0x8000;
 				mars_gamepadport[i] = i;
 				next_buttons_pressed[i] |= (val & 0xF000) | ((val & 0x0FFF) & (~previous_buttons[i]));
 				next_buttons_released[i] |= (val & 0xF000) | (((~val) & 0x0FFF) & previous_buttons[i]);
@@ -777,10 +780,14 @@ int Mars_ReadController(int ctrl)
 	if (port < 0)
 		return -1;
 
-	val = (((next_buttons_pressed[port] & (~previous_buttons[port]))
-		| ((~next_buttons_released[port]) & previous_buttons[port]))
+	uint16_t pressed = next_buttons_pressed[port];
+	uint16_t released = next_buttons_released[port];
+	uint16_t previous = previous_buttons[port];
+
+	val = (((pressed & (~previous))
+		| ((~released) & previous))
 		& 0x0FFF)
-		| (next_buttons_pressed[port] & 0xF000);
+		| (pressed & 0xF000);
 
 	next_buttons_pressed[port] = 0;
 	next_buttons_released[port] = 0;

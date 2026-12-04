@@ -533,12 +533,17 @@ main_loop_start:
 main_loop:
         tst.b   need_ctrl_int
         beq.w   main_loop_bump_fm
+        tst.b   ctrl_port_ready
+        beq.w   main_loop_bump_fm
         move.b  #0,need_ctrl_int
         /* send controller values to primary sh2 */
         nop                         /* prevent soft lock in Gens (why does this work?) */
         nop                         /* prevent soft lock in Gens (why does this work?) */
         move.w  #0x0001,0xA15102    /* assert CMD INT to primary SH2 */
 10:
+        move.w  ctrl1_val,d0
+        ori.w   #0x8000,d0
+        move.w  d0,ctrl1_val
         move.w  0xA15120,d0         /* wait on handshake in COMM0 */
         cmpi.w  #0xA55A,d0
         bne.b   10b
@@ -4280,6 +4285,7 @@ get_input:
 
         cmpi.w  #0x2F6F,d0
         beq.w   get_xe1ap_input
+        |bra.w   get_xe1ap_input
         rts
 
 get_xe1ap_input:
@@ -4306,11 +4312,11 @@ get_xe1ap_input_loop:
 check_xe1ap_1:
         btst    #4,(a0)
         dbeq    d1,check_xe1ap_1
-        bne.w   get_xe1ap_input_done
+        bne.w   get_xe1ap_input_problem
 check_xe1ap_2:
         btst    #5,(a0)
         dbeq    d1,check_xe1ap_2
-        bne.w   get_xe1ap_input_done
+        bne.w   get_xe1ap_input_problem
 
         | After Burner Complete -- 0x1F4CC
 0:
@@ -4320,11 +4326,11 @@ check_xe1ap_2:
 1:
         btst    #4,(a0)
         dbne    d1,1b
-        beq.w   get_xe1ap_input_done
+        beq.w   get_xe1ap_input_problem
 2:
         btst    #5,(a0)
         dbeq    d1,2b
-        bne.w   get_xe1ap_input_done
+        bne.w   get_xe1ap_input_problem
 3:
         move.b  (a0),d0         | Second read
         andi.b  #0xF,d0
@@ -4392,6 +4398,10 @@ get_xe1ap_input_done:
         move.l  (sp)+,d2
         move.l  (sp)+,a1
         rts
+
+get_xe1ap_input_problem:
+        move.b  #0,ctrl_port_ready
+        bra.s   get_xe1ap_input_done
 
 | get_port: returns ID bits of controller pointed to by a0 in d0
 get_port:
