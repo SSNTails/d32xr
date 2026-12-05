@@ -430,6 +430,7 @@ STATE(SPR_FLAM,FF_FULLBRIGHT|1,2,NULL,S_TORCH3), // S_TORCH2
 STATE(SPR_FLAM,FF_FULLBRIGHT|2,2,NULL,S_TORCH4), // S_TORCH3
 STATE(SPR_FLAM,FF_FULLBRIGHT|3,2,NULL,S_TORCH1), // S_TORCH4
 STATE(SPR_ESTA,0,-1,NULL,S_NULL), // S_EGGSTATUE1
+STATE(SPR_ESTA,1,-1,NULL,S_NULL), // S_EGGSTATUE2
 STATE(SPR_CSTA,0,-1,NULL,S_NULL), // S_CRAWLASTATUE
 STATE(SPR_CBBS,0,-1,NULL,S_NULL), // S_FACESTABBERSTATUE
 
@@ -3533,6 +3534,31 @@ MF2_SHOOTABLE|MF2_ENEMY,	// flags2
 		110*FRACUNIT,   // height
 		100,            // mass
 		0,              // damage
+		sfx_None,       // activesound
+		MF_NOGRAVITY|MF_STATIC|MF_NOBLOCKMAP|MF_RINGMOBJ, // flags
+		0          // flags2
+	},
+	{           // MT_EGGDISCO
+		1160,           // doomednum
+		S_EGGSTATUE2,   // spawnstate
+		1000,           // spawnhealth
+		S_NULL,         // seestate
+		sfx_None,       // seesound
+		8,              // reactiontime
+		sfx_None,       // attacksound
+		S_NULL,         // painstate
+		0,              // painchance
+		sfx_None,       // painsound
+		S_NULL,         // meleestate
+		S_NULL,         // missilestate
+		S_NULL,         // deathstate
+		S_NULL,         // xdeathstate
+		sfx_None,       // deathsound
+		0,              // speed
+		32*FRACUNIT,    // radius
+		128*FRACUNIT,   // height
+		100,            // mass
+		1,              // damage
 		sfx_None,       // activesound
 		MF_NOGRAVITY|MF_STATIC|MF_NOBLOCKMAP|MF_RINGMOBJ, // flags
 		0          // flags2
