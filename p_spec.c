@@ -19,7 +19,7 @@ static const animdef_t	animdefs[] =
 	{false,	"FWATER4",	"FWATER1"},
 	{false, "LITER3",   "LITER1"},
 	{false, "THZELF2",  "THZELF1"},
-	{false, "DFLOOR1",  "DFLOOR4"},
+	{false, "DFLOOR4",  "DFLOOR1"},
 
 	{true,  "DOWN3D",   "DOWN3A"},
 	{true,  "DOWN5C",   "DOWN5A"},
@@ -30,7 +30,7 @@ static const animdef_t	animdefs[] =
 	{true,  "UP5C",     "UP5A"},
 	{true, "REDEGG2",   "STATIC2"},
 	{true, "REDEGG3",   "REDEGG2"},
-	{true, "DWFLR1",    "DWFLR4"},
+	{true, "DWFLR4",    "DWFLR1"},
 
 	{-1}
 };

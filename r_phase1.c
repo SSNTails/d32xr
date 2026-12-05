@@ -367,7 +367,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
             // Top of FOF is visible
             actionbits |= AC_FOFTOP;
             segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
-            fofKey.parts.flat = frontFOF->ceilingpic;
+            fofKey.parts.flat = flattranslation[frontFOF->ceilingpic];
             fofKey.parts.light = front_sector->lightlevel;
             fofKey.parts.offs = frontFOF->floor_xoffs;
          }
@@ -376,7 +376,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
             // Bottom of FOF is visible
             actionbits |= AC_FOFBOTTOM;
             segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
-            fofKey.parts.flat = frontFOF->floorpic;
+            fofKey.parts.flat = flattranslation[frontFOF->floorpic];
             fofKey.parts.light = frontFOF->lightlevel;
             fofKey.parts.offs = 0;
          }
@@ -427,14 +427,14 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
          if (backFOF->ceilingheight < vd.viewz)
          {
             segl->backfofHeight = backFOF->ceilingheight - vd.viewz;
-            fofKey.parts.flat = backFOF->ceilingpic;
+            fofKey.parts.flat = flattranslation[backFOF->ceilingpic];
             fofKey.parts.light = back_sector->lightlevel;
             fofKey.parts.offs = back_sector->floor_xoffs;
          }
          else if (backFOF->floorheight > vd.viewz)
          {
             segl->backfofHeight = backFOF->floorheight - vd.viewz;
-            fofKey.parts.flat = backFOF->floorpic;
+            fofKey.parts.flat = flattranslation[backFOF->floorpic];
             fofKey.parts.light = backFOF->lightlevel;
             fofKey.parts.offs = 0;
          }
@@ -475,7 +475,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
                   // Rendering the ceiling
                   actionbits |= AC_FOFTOP;
                   segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
-                  fofKey.parts.flat = frontFOF->ceilingpic;
+                  fofKey.parts.flat = flattranslation[frontFOF->ceilingpic];
                   fofKey.parts.light = front_sector->lightlevel;
                   fofKey.parts.offs = frontFOF->floor_xoffs;
                }
@@ -483,7 +483,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
                {
                   actionbits |= AC_FOFBOTTOM;
                   segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
-                  fofKey.parts.flat = frontFOF->floorpic;
+                  fofKey.parts.flat = flattranslation[frontFOF->floorpic];
                   fofKey.parts.light = frontFOF->lightlevel;
                   fofKey.parts.offs = 0;
                }
@@ -508,7 +508,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
             // Rendering the ceiling
             actionbits |= AC_FOFTOP;
             segl->frontfofHeight = frontFOF->ceilingheight - vd.viewz;
-            fofKey.parts.flat = frontFOF->ceilingpic;
+            fofKey.parts.flat = flattranslation[frontFOF->ceilingpic];
             fofKey.parts.light = front_sector->lightlevel;
             fofKey.parts.offs = frontFOF->floor_xoffs;
          }
@@ -516,7 +516,7 @@ static void R_WallEarlyPrep(rbspWork_t *rbsp, viswall_t* segl)
          {
             actionbits |= AC_FOFBOTTOM;
             segl->frontfofHeight = frontFOF->floorheight - vd.viewz;
-            fofKey.parts.flat = frontFOF->floorpic;
+            fofKey.parts.flat = flattranslation[frontFOF->floorpic];
             fofKey.parts.light = frontFOF->lightlevel;
             fofKey.parts.offs = 0;
          }
