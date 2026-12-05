@@ -893,6 +893,7 @@ const char *wavyFlats[] = {
 	"DWATER07",
 	"DWATER08",
 	"RLAVA1",
+	"DGOOP",
 	NULL
 };
 
