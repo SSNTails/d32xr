@@ -75,14 +75,6 @@ static void R_LockSeg(void) ATTR_DATA_CACHE_ALIGN;
 static void R_UnlockSeg(void) ATTR_DATA_CACHE_ALIGN;
 void R_SegCommands(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
-//
-// Render a wall texture as columns
-//
-static void R_DrawTexture(int x, unsigned iscale, int colnum, fixed_t scale2, int floorclipx, int ceilingclipx, unsigned light, drawtex_t *tex, int miplevel)
-{
-    
-}
-
 ATTR_DATA_CACHE_ALIGN
 static void R_Draw32XSky(const int top, const int bottom, const int x, drawcol_t draw32xsky, drawskycol_t drawmdsky)
 {
