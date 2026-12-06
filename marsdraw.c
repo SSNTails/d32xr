@@ -1255,6 +1255,42 @@ static inline uint16_t Blend15bppComponent(uint16_t source, uint16_t dest,
 	return (source + ((dest << blend_shift) - dest)) >> blend_shift;
 }
 
+void DitheredVerticalShadow_15bpp(pixel_t *fb, int y, int height, boolean even, boolean odd) {
+	uint16_t *dest = (uint16_t*)((byte*)fb + (y * (320 << 1)));
+
+	if (even && odd) {
+		// All pixels
+		const int pixel_count = (height * 320);
+		for (int n=0; n < pixel_count; n++) {
+			uint16_t dest_pixel = *dest;
+			uint16_t blue = Blend15bppComponent(0, (dest_pixel >> 10) & 0x1F, 1);
+			uint16_t green = Blend15bppComponent(0, (dest_pixel >> 5) & 0x1F, 1);
+			uint16_t red = Blend15bppComponent(0, dest_pixel & 0x1F, 1);
+			*dest++ = 0x8000 | (blue << 10) | (green << 5) | red;
+		}
+	}
+	else {
+		int alternate = 1;
+		if (odd) {
+			// Start on odd pixels
+			dest++;
+			alternate = -1;
+		}
+		for (int y=0; y < height; y++) {
+			for (int x=0; x < 160; x++) {
+				uint16_t dest_pixel = *dest;
+				uint16_t blue = Blend15bppComponent(0, (dest_pixel >> 10) & 0x1F, 1);
+				uint16_t green = Blend15bppComponent(0, (dest_pixel >> 5) & 0x1F, 1);
+				uint16_t red = Blend15bppComponent(0, dest_pixel & 0x1F, 1);
+				*dest = 0x8000 | (blue << 10) | (green << 5) | red;
+				dest += 2;
+			}
+			dest += alternate;
+			alternate = -alternate;
+		}
+	}
+}
+
 void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
 	unsigned blend_shift, pixel_t *fb)
 {
@@ -1299,14 +1335,14 @@ void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
 		for (int col = 0; col < draw_width; col++) {
 			uint16_t source_pixel = source[col];
 			uint16_t dest_pixel = dest[col];
-			uint16_t red = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+			uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
 				(dest_pixel >> 10) & 0x1F, blend_shift);
 			uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
 				(dest_pixel >> 5) & 0x1F, blend_shift);
-			uint16_t blue = Blend15bppComponent(source_pixel & 0x1F,
+			uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
 				dest_pixel & 0x1F, blend_shift);
-			dest[col] = (source_pixel & 0x8000) | (red << 10) |
-				(green << 5) | blue;
+			dest[col] = (source_pixel & 0x8000) | (blue << 10) |
+				(green << 5) | red;
 		}
 		source += width;
 		dest += 320;
@@ -1401,14 +1437,14 @@ static void DrawScaledJagobj_15bppBlendClipped(jagobj_t* jo, int x, int y,
 			uint16_t source_pixel = *source2;
 			if (!masked || (source_pixel & 0x8000)) {
 				uint16_t dest_pixel = *dest2;
-				uint16_t red = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+				uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
 					(dest_pixel >> 10) & 0x1F, blend_shift);
 				uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
 					(dest_pixel >> 5) & 0x1F, blend_shift);
-				uint16_t blue = Blend15bppComponent(source_pixel & 0x1F,
+				uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
 					dest_pixel & 0x1F, blend_shift);
-				*dest2 = (source_pixel & 0x8000) | (red << 10) |
-					(green << 5) | blue;
+				*dest2 = (source_pixel & 0x8000) | (blue << 10) |
+					(green << 5) | red;
 			}
 			dest2++;
 

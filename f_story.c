@@ -1363,8 +1363,8 @@ void Scene_7_Tick(scene_7_t *scene)
 	}
 	else if (currentPhase == 1) // Fade to dark
 	{
-		if (scene->blendDrawCount > 8)
-			NextPhase();
+		//if (scene->blendDrawCount > 8)
+		//	NextPhase();
 	}
 	else if (currentPhase == 2) // Surprised
 	{
@@ -1395,12 +1395,42 @@ void Scene_7_Draw(scene_7_t *scene)
 	}
 	else if (currentPhase == 1) // Fade to dark.. we can just keep redrawing!
 	{
-		DrawJagobj_15bppBlendNomask(
+		/*DrawJagobj_15bppBlendNomask(
 			scene->scene.background,
 			scene->scene.backgroundX,
 			scene->scene.backgroundY,
 			1,
-			I_FrameBuffer());
+			I_FrameBuffer());*/
+
+		/*if (scene->blendDrawCount < (200/4)) {
+			DitheredVerticalShadow_15bpp(I_FrameBuffer(), scene->blendDrawCount << 2, 4, true, false);
+			for (int i=1; i < 4 && i <= scene->blendDrawCount; i++) {
+				DitheredVerticalShadow_15bpp(I_FrameBuffer(), (scene->blendDrawCount-i) << 2, 4, true, true);
+			}
+			if ((scene->blendDrawCount >= 4)) {
+				DitheredVerticalShadow_15bpp(I_FrameBuffer(), (scene->blendDrawCount-4) << 2, 4, false, true);
+			}
+		}*/
+
+		const int offset = scene->blendDrawCount << 1;
+		const int majorCount = scene->blendDrawCount >> 1;
+		const int minorCount = scene->blendDrawCount & 1;
+		const boolean displacement = (scene->blendDrawCount >> 1) & 1;
+		const int intervalHeight = 2;
+
+		if (majorCount < (200/4)) {
+			DitheredVerticalShadow_15bpp(I_FrameBuffer(), offset, intervalHeight, displacement, !displacement);
+			for (int i=1; i < 4 && i <= majorCount; i++) {
+				DitheredVerticalShadow_15bpp(I_FrameBuffer(), offset - (i<<2), intervalHeight, displacement, !displacement);
+			}
+
+			if  (scene->blendDrawCount > 0) {
+				DitheredVerticalShadow_15bpp(I_FrameBuffer(), offset-intervalHeight, intervalHeight, !displacement, displacement);
+				for (int i=1; i < 4 && i <= majorCount - (1-minorCount); i++) {
+					DitheredVerticalShadow_15bpp(I_FrameBuffer(), offset-intervalHeight - (i<<2), intervalHeight, !displacement, displacement);
+				}
+			}
+		}
 
 		scene->blendDrawCount++;
 	}
@@ -4064,7 +4094,7 @@ void START_Story (void)
 	I_SetBankPageExplicit(7, 12, true);
 
 	BuildScenes();
-	currentScene = 0;
+	currentScene = 6;
 	introScenes[currentScene]->init(introScenes[currentScene]);
 
 	StartTransition();
