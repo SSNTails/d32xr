@@ -158,7 +158,7 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
         wc->v1 = prevwc->v1;
     }
 
-#ifdef MARS
+#ifdef MARS_DONTUSE
     // invdist = FixedDiv(stretchX, rw_distance), started on the divider here
     // and collected after the sine lookups, which don't depend on it and
     // hide most of its 39-cycle latency. Nothing in between may use the divider.
@@ -214,7 +214,7 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
         vd.lastsegclip += width;
     }
 
-#ifdef MARS
+#ifdef MARS_DONTUSE
     invdist = SH2_DIVU_DVDNTL;             // get 32-bit quotient (stalls if not done)
 #endif
     // the divide saturates when rw_distance is ~0 (standing on the line);
@@ -228,7 +228,7 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
     //   scalestep = -invdist * cos(c) / centerX
     //   scale(x) = invdist * sin(c) + (x - centerX) * scalestep
     // |tan(a(x))| <= 1, so (x - centerX) * scalestep can't overflow
-#ifdef MARS
+#ifdef MARS_DONTUSE
         scalestep = -(int32_t)(((int64_t)FixedMul(invdist, vcos) * vd.rcpcenterx) >> 32);
 #else
         scalestep = -IDiv(FixedMul(invdist, vcos), centerX);
