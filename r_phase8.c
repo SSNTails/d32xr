@@ -383,10 +383,7 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          // column is fully covered: don't touch the patch data at all
          if (topclip > bottomclip)
          {
-#ifdef HIGH_DETAIL_SPRITES
-            if (lowResMode && highres)
-               xfrac += fracstep;
-#endif
+            xfrac += fracstep;
             continue;
          }
 
@@ -452,10 +449,7 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          // column is fully covered: don't touch the patch data at all
          if (topclip > bottomclip)
          {
-#ifdef HIGH_DETAIL_SPRITES
-            if (lowResMode && highres)
-               xfrac += fracstep;
-#endif
+            xfrac += fracstep;
             continue;
          }
 
