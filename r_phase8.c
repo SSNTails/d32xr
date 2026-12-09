@@ -280,6 +280,9 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
    const boolean highres = vis->patchnum & 32768;
 
    patch     = W_POINTLUMPNUM(vis->patchnum & 0x1FFF);
+#ifdef HIGH_DETAIL_SPRITES
+   const int patchwidth = BIGSHORT(patch->width);
+#endif
 #ifdef MARS
    pixels    = W_POINTLUMPNUM((vis->patchnum & 0x1FFF)+1);
 #else
@@ -334,7 +337,7 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 #ifdef HIGH_DETAIL_SPRITES
    if (lowResMode && highres) {
       x <<= 1;
-      stopx = (stopx << 1) - 1;
+      stopx <<= 1;
       fracstep >>= 1;
    }
 #endif
@@ -368,7 +371,14 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          if (topclip > bottomclip)
             continue;
 
-         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
+         int texcolumn = xfrac >> FRACBITS;
+#ifdef HIGH_DETAIL_SPRITES
+         if (lowResMode && highres) {
+            if (texcolumn >= patchwidth)
+               texcolumn = patchwidth - 1;
+         }
+#endif
+         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[texcolumn]));
 
          xfrac += fracstep;
 
@@ -431,7 +441,14 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          if (topclip > bottomclip)
             continue;
 
-         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
+         int texcolumn = xfrac >> FRACBITS;
+#ifdef HIGH_DETAIL_SPRITES
+         if (lowResMode && highres) {
+            if (texcolumn >= patchwidth)
+               texcolumn = patchwidth - 1;
+         }
+#endif
+         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[texcolumn]));
 
          xfrac += fracstep;
 
