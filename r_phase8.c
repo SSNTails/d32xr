@@ -291,10 +291,10 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 
 #ifdef HIGH_DETAIL_SPRITES
    if (lowResMode && highres) {
-      if (verticalFlip)
-         dcol = drawcolflipped;
+      if (!verticalFlip)
+         dcol = drawspritecol;
       else
-         dcol      = drawspritecol;
+         dcol = drawcolflipped;
    }
    else {
       dcol      = drawcol;
@@ -351,7 +351,7 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          int topclip;
          int bottomclip;
 
-         if (lowResMode && (vis->patchnum & 32768)) {
+         if (lowResMode && highres) {
             topclip      = (spropening[x>>1] >> 8);
             bottomclip   = (spropening[x>>1] & 0xff) - 1;
          }
@@ -364,13 +364,13 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          int bottomclip   = (spropening[x] & 0xff) - 1;
 #endif
 
-         xfrac += fracstep;
-
          // column is fully covered: don't touch the patch data at all
          if (topclip > bottomclip)
             continue;
 
          byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
+
+         xfrac += fracstep;
 
          // column loop
          // a post record has four bytes: topdelta length pixelofs*2
@@ -410,13 +410,11 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
    {
       do
       {
-         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
-
 #ifdef HIGH_DETAIL_SPRITES
          int topclip;
          int bottomclip;
 
-         if (lowResMode && (vis->patchnum & 32768)) {
+         if (lowResMode && highres) {
             topclip      = (spropening[x>>1] >> 8);
             bottomclip   = (spropening[x>>1] & 0xff) - 1;
          }
@@ -428,6 +426,12 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          int topclip      = (spropening[x] >> 8);
          int bottomclip   = (spropening[x] & 0xff) - 1;
 #endif
+
+         // column is fully covered: don't touch the patch data at all
+         if (topclip > bottomclip)
+            continue;
+
+         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
 
          xfrac += fracstep;
 
