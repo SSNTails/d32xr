@@ -293,17 +293,17 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
    spryscale = vis->yscale;
 
 #ifdef HIGH_DETAIL_SPRITES
-   if (lowResMode && highres) {
-      if (!verticalFlip)
-         dcol = drawspritecol;
-      else
-         dcol = drawcolflipped;
+   if (verticalFlip) {
+      dcol = drawcolflipped;
+   }
+   else if (lowResMode && highres) {
+      dcol = drawspritecol;
    }
    else {
       dcol      = drawcol;
    }
 #else
-   dcol      = drawcol;
+   dcol = verticalFlip ? drawcolflipped : drawcol;
 #endif
 
    sprtop = FixedMul(vis->texturemid, spryscale);
@@ -360,7 +360,6 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 
    if (verticalFlip)
    {
-      // TODO: Properly clip sprite
       do
       {
 #ifdef HIGH_DETAIL_SPRITES
@@ -396,32 +395,29 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
          for(; *columnptr != 0xff; columnptr += sizeof(column_t))
          {
             column_t *column = (column_t *)columnptr;
-            int top    = (vis->patchheight - column->topdelta) * spryscale + sprtop;
-            int bottom = column->length   * spryscale + top;
             byte *dataofsofs = columnptr + offsetof(column_t, dataofs);
             int dataofs = (dataofsofs[0] << 8) | dataofsofs[1];
-            fixed_t frac;
+            const fixed_t postbottom =
+               (vis->patchheight - column->topdelta) * spryscale + sprtop;
+            const fixed_t postop = postbottom - column->length * spryscale;
+            int drawtop = (postop + FRACUNIT - 1) >> FRACBITS;
+            int drawbottom = (postbottom - 1) >> FRACBITS;
+            fixed_t frac = 0;
 
-            top += (FRACUNIT - 1);
-            top >>= FRACBITS;
-            bottom -= 1;
-            bottom >>= FRACBITS;
+            if (drawtop < topclip)
+               drawtop = topclip;
 
-            // clip to bottom
-            if(bottom > bottomclip)
-               bottom = bottomclip;
-
-            frac = 0;
-
-            // clip to top
-            if(topclip > top)
-            {
-               frac += (topclip - top) * iscale;
-               top = topclip;
+            if (drawbottom > bottomclip) {
+               frac = (drawbottom - bottomclip) * iscale;
+               drawbottom = bottomclip;
             }
 
-            // CALICO: invoke column drawer
-            dcol(x, top, bottom, light, frac, iscale, pixels + BIGSHORT(dataofs), 128);
+            if (drawtop > drawbottom)
+               continue;
+
+            const int drawlength = drawbottom - drawtop + 1;
+            dcol(x, drawbottom, drawbottom + drawlength - 1, light, frac,
+                 iscale, pixels + BIGSHORT(dataofs), 128);
          }
       } while (++x < stopx);
    }

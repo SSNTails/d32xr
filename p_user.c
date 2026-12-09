@@ -1896,7 +1896,7 @@ void P_MovePlayer(player_t *player)
 	// Fly cheat
 	if (player->buttons & BT_ACTION_CHEAT)
 	{
-//		player->pflags |= PF_VERTICALFLIP;
+		player->pflags |= PF_VERTICALFLIP;
 		player->mo->momz = 8 * FRACUNIT;
 	}
 	else
