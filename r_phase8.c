@@ -341,26 +341,17 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
       fracstep >>= 1;
 
       const fixed_t patchend = (fixed_t)patchwidth << FRACBITS;
-      const int requestedColumns = stopx - x;
-      int safeColumns;
-
-      if (fracstep > 0) {
-         const fixed_t remaining = patchend - xfrac;
-         safeColumns = xfrac >= 0 && remaining > 0
-            ? (remaining - 1) / fracstep + 1
-            : 0;
+      if (xfrac < 0 || xfrac >= patchend) {
+         stopx = x;
       }
-      else if (fracstep < 0) {
-         safeColumns = xfrac >= 0 && xfrac < patchend
-            ? xfrac / -fracstep + 1
-            : 0;
+      else if (x < stopx) {
+         long long lastfrac = (long long)xfrac
+            + (long long)(stopx - x - 1) * fracstep;
+         while (stopx > x && (lastfrac < 0 || lastfrac >= patchend)) {
+            --stopx;
+            lastfrac -= fracstep;
+         }
       }
-      else {
-         safeColumns = xfrac >= 0 && xfrac < patchend ? requestedColumns : 0;
-      }
-
-      if (safeColumns < requestedColumns)
-         stopx = x + safeColumns;
    }
 #endif
 
