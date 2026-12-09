@@ -339,6 +339,28 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
       x <<= 1;
       stopx <<= 1;
       fracstep >>= 1;
+
+      const fixed_t patchend = (fixed_t)patchwidth << FRACBITS;
+      const int requestedColumns = stopx - x;
+      int safeColumns;
+
+      if (fracstep > 0) {
+         const fixed_t remaining = patchend - xfrac;
+         safeColumns = xfrac >= 0 && remaining > 0
+            ? (remaining - 1) / fracstep + 1
+            : 0;
+      }
+      else if (fracstep < 0) {
+         safeColumns = xfrac >= 0 && xfrac < patchend
+            ? xfrac / -fracstep + 1
+            : 0;
+      }
+      else {
+         safeColumns = xfrac >= 0 && xfrac < patchend ? requestedColumns : 0;
+      }
+
+      if (safeColumns < requestedColumns)
+         stopx = x + safeColumns;
    }
 #endif
 
@@ -369,16 +391,15 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 
          // column is fully covered: don't touch the patch data at all
          if (topclip > bottomclip)
-            continue;
-
-         int texcolumn = xfrac >> FRACBITS;
+         {
 #ifdef HIGH_DETAIL_SPRITES
-         if (lowResMode && highres) {
-            if (texcolumn >= patchwidth)
-               texcolumn = patchwidth - 1;
-         }
+            if (lowResMode && highres)
+               xfrac += fracstep;
 #endif
-         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[texcolumn]));
+            continue;
+         }
+
+         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
 
          xfrac += fracstep;
 
@@ -439,16 +460,15 @@ void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 
          // column is fully covered: don't touch the patch data at all
          if (topclip > bottomclip)
-            continue;
-
-         int texcolumn = xfrac >> FRACBITS;
+         {
 #ifdef HIGH_DETAIL_SPRITES
-         if (lowResMode && highres) {
-            if (texcolumn >= patchwidth)
-               texcolumn = patchwidth - 1;
-         }
+            if (lowResMode && highres)
+               xfrac += fracstep;
 #endif
-         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[texcolumn]));
+            continue;
+         }
+
+         byte *columnptr  = ((byte *)patch + BIGSHORT(patch->columnofs[xfrac>>FRACBITS]));
 
          xfrac += fracstep;
 
