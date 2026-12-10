@@ -17,12 +17,11 @@
 typedef struct
 {
     seg_t       *seg;
-    fixed_t      vsin, vcos;    // sin(c), cos(c), c = viewangle - wall angle
+    angle_t      baseangle;
     fixed_t      distance;
 } wallprev_t;
 
 
-static void R_WallDirection(int ex, int ey, fixed_t *pcos, fixed_t *psin);
 static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev) ATTR_DATA_CACHE_ALIGN;
 static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 void R_WallPrep(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
@@ -52,106 +51,83 @@ fixed_t R_PointToDist2(fixed_t dx, fixed_t dy)
     return FixedDiv(dx, finesine(angle));
 }
 
-//
-// The unit vector (cos(w), sin(w)) of the direction (ex, ey), in map units.
-//
-static void R_WallDirection(int ex, int ey, fixed_t *pcos, fixed_t *psin)
-{
-    // axis-aligned walls are exact
-    if (ey == 0)
-    {
-        *pcos = ex > 0 ? FRACUNIT : -FRACUNIT;
-        *psin = 0;
-        return;
-    }
-    if (ex == 0)
-    {
-        *pcos = 0;
-        *psin = ey > 0 ? FRACUNIT : -FRACUNIT;
-        return;
-    }
-
-    angle_t w = R_PointToAngle2(0, 0, ex << FRACBITS, ey << FRACBITS) >> ANGLETOFINESHIFT;
-    *pcos = finecosine(w);
-    *psin = finesine(w);
-}
-
 static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
 {
     seg_t       *seg = wc->seg;
     fixed_t      scalefrac, scale2;
     fixed_t      invdist;
+    angle_t      baseangle;
     fixed_t      vsin, vcos;
     fixed_t      scalestep;
     fixed_t      rw_distance, offset;
-    fixed_t      cosw = 0, sinw = 0;
-    const mapvertex_t *sv = NULL;
-    const mapvertex_t *verts = vertexes;
     const boolean newseg = seg != prev->seg;
 
     // this is essentially R_StoreWallRange
     if (newseg)
     {
+        angle_t      normalangle;
         fixed_t      rw_offset, dx, dy;
-        int          nv1 = seg->v1;
-        int          nv2 = seg->v2;
-        const line_t *ldef = &lines[seg->linedef];
-        const mapvertex_t *lv1 = &verts[ldef->v1], *lv2 = &verts[ldef->v2];
+        fixed_t      x1, y1, x2, y2;
 
-        R_WallDirection(lv2->x - lv1->x, lv2->y - lv1->y, &cosw, &sinw);
-        sv = lv1;
 
-        if (seg->sideoffset & 1)
-        {
-            // the back side's segs run the other way, from the linedef's v2
-            cosw = -cosw, sinw = -sinw;
-            sv = lv2;
-        }
+
+
+        // calculate rw_distance for scale calculation
+        x1 = vertexes[seg->v1].x << FRACBITS;
+        y1 = vertexes[seg->v1].y << FRACBITS;
+
+        x2 = vertexes[seg->v2].x << FRACBITS;
+        y2 = vertexes[seg->v2].y << FRACBITS;
+
+        normalangle = R_PointToAngle2(x1, y1, x2, y2);
+        normalangle += ANG90;
+
 
         // project the view->v1 vector onto the wall normal (distance) and
         // the wall direction (texture offset); axis-aligned walls are exact
-        dx = (verts[nv1].x << FRACBITS) - vd.viewx;
-        dy = (verts[nv1].y << FRACBITS) - vd.viewy;
-        if (cosw == 0)
+        dx = x1 - vd.viewx;
+        dy = y1 - vd.viewy;
+        if (x1 == x2)
         {
             rw_distance = D_abs(dx);
-            rw_offset = sinw > 0 ? -dy : dy;
+            rw_offset = y2 > y1 ? -dy : dy;
         }
-        else if (sinw == 0)
+        else if (y1 == y2)
         {
             rw_distance = D_abs(dy);
-            rw_offset = cosw > 0 ? -dx : dx;
+            rw_offset = x2 > x1 ? -dx : dx;
         }
         else
         {
-            fixed_t sinn = cosw;    // sin(w + 90)
-            fixed_t cosn = -sinw;   // cos(w + 90)
+            fixed_t sinn = finesine(normalangle >> ANGLETOFINESHIFT);
+            fixed_t cosn = finecosine(normalangle >> ANGLETOFINESHIFT);
             rw_distance = FixedMul(dx, cosn) + FixedMul(dy, sinn);
             if (rw_distance < 0)
                 rw_distance = 0;
             rw_offset = FixedMul(dy, cosn) - FixedMul(dx, sinn);
         }
 
-        // c = viewangle - w (was viewangle + 90 - normalangle)
-        vsin = FixedMul(vd.viewsin, cosw) - FixedMul(vd.viewcos, sinw);
-        vcos = FixedMul(vd.viewcos, cosw) + FixedMul(vd.viewsin, sinw);
+        baseangle = vd.viewangle + ANG90 - normalangle;
+
+
 
         prev->seg = seg;
-        prev->vsin = vsin;
-        prev->vcos = vcos;
+        prev->baseangle = baseangle;
+
         prev->distance = rw_distance;
         offset = ((fixed_t)wc->uoffset << FRACBITS) + rw_offset;
         // this overwrites wc->seg (union with v1i), which isn't needed past here
-        wc->v2 = verts[nv2];
-        wc->v1 = verts[nv1];
+        volatile int v1 = wc->seg->v1, v2 = wc->seg->v2;
+        wc->v1.x = vertexes[v1].x, wc->v1.y = vertexes[v1].y;
+        wc->v2.x = vertexes[v2].x, wc->v2.y = vertexes[v2].y;
     }
     else
     {
         // same seg as the previous viswall
         const viswall_t *prevwc = wc - 1;
         rw_distance = prev->distance;
-        vsin = prev->vsin;
-        vcos = prev->vcos;
+        baseangle = prev->baseangle;
+
         offset = prevwc->uoffset;
         // this overwrites wc->seg (union with v1i), which isn't needed past here
         wc->v2 = prevwc->v2;
@@ -173,28 +149,24 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
     // On a flat wall, texture column / z is linear in screen x, like 1/z,
     // so u(x) = (column - uoffset) * scale(x) is linear too
 
-    // With c = viewangle - wall angle (sin(c), cos(c) = vsin, vcos) and 
-    //   a(x) = the angle of column x from the view direction, the old texture 
-    // column was uoffset + rw_distance * cot(c + a) and
-    //   scale(x) = invdist * sin(c + a) / cos(a). Dividing one by the other,
+    // With c = baseangle and a(x) = the angle of column x from the view
+    // direction, the old texture column was uoffset + rw_distance * cot(c + a)
+    // and scale(x) = invdist * sin(c + a) / cos(a). Dividing one by the other,
     // rw_distance cancels and
     //   u(x) = stretchX * cos(c + a) / cos(a) = stretchX * (cos(c) - sin(c) * tan(a))
     // With tan(a(x)) = (centerX - x) / centerX and stretchX = stretch * centerX:
     //   u(x) = stretchX * cos(c) + (x - centerX) * stretch * sin(c)
+
+    vsin = finesine(baseangle >> ANGLETOFINESHIFT);
+    vcos = finecosine(baseangle >> ANGLETOFINESHIFT);
 
     // uzstep is the per-column step, uzstart is u at x = start
     wc->uzstep = FixedMul(stretch, vsin);
     wc->uzstart = (wc->start - centerX) * wc->uzstep + FixedMul(stretchX, vcos);
 
     if (newseg)
-    {
-        const mapvertex_t *v1 = &verts[seg->v1];
-        // the dot product with the line's direction, which is normalized, gives 
-        // the length of the segment:
-        // dot(seg,dir) = length(seg) * length(dir) * cos(0) = length(seg)
-        offset += (unsigned)(v1->x - sv->x) * (unsigned)cosw + (unsigned)(v1->y - sv->y) * (unsigned)sinw;
         offset += (fixed_t)(seg->sideoffset >> 1) << FRACBITS;
-    }
+        
     wc->uoffset = offset;
 
     wc->clipbounds = NULL;
