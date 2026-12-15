@@ -194,7 +194,6 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
 {
     fixed_t distance;
     fixed_t length, xfrac, yfrac, xstep, ystep;
-    fixed_t mapXfrac = 0, mapYfrac = 0, mapXstep = 0, mapYstep = 0;
     angle_t angle;
 #ifdef SIMPLELIGHT
     const int light = lpl->lightmax;
@@ -237,17 +236,6 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     mipsizeX = flatpixels[flatnum].width;
     mipsizeY = flatpixels[flatnum].height;
 #endif
-
-    if (lpl->flags & FLF_SPIN)
-    {
-        angle_t baseangle = (lpl->angle - lpl->spinAngle
-            + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
-
-        mapXfrac = lpl->spinBaseX + FixedMul(finecosine(baseangle), length);
-        mapYfrac = lpl->spinBaseY - FixedMul(finesine(baseangle), length);
-        mapXstep = FixedMul(distance, lpl->spinBaseXScale);
-        mapYstep = FixedMul(distance, lpl->spinBaseYScale);
-    }
 
     angle = (lpl->angle + (xtoviewangle[x]<<FRACBITS)) >> ANGLETOFINESHIFT;
 
@@ -334,9 +322,18 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     }
 
     if (lpl->flags & FLF_SPIN)
+    {
+        angle_t baseangle = (lpl->angle - lpl->spinAngle
+            + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
+        fixed_t mapXfrac = lpl->spinBaseX + FixedMul(finecosine(baseangle), length);
+        fixed_t mapYfrac = lpl->spinBaseY - FixedMul(finesine(baseangle), length);
+        fixed_t mapXstep = FixedMul(distance, lpl->spinBaseXScale);
+        fixed_t mapYstep = FixedMul(distance, lpl->spinBaseYScale);
+
         R_DrawSpinningSpan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
             mapXfrac, mapYfrac, mapXstep, mapYstep,
             lpl, lpl->ds_source[miplevel], mipsizeX, mipsizeY, miplevel);
+    }
     else
         drawspan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
             lpl->ds_source[miplevel], mipsizeX, mipsizeY);
@@ -528,11 +525,6 @@ static void R_DrawPlanes2(int isFOF)
             continue;
 
         const int flatnum = pl->key.parts.flat;
-        spinangle = (flatpixels[flatnum].flags & FLF_SPIN)
-            ? (angle_t)(leveltime << 24) : 0;
-        angle = spinangle >> ANGLETOFINESHIFT;
-        lpl.spinCos = finecosine(angle);
-        lpl.spinSin = finesine(angle);
 
         if (flatpixels[flatnum].flags & FLF_ROTATE)
         {
@@ -567,23 +559,31 @@ static void R_DrawPlanes2(int isFOF)
 
         lpl.flags = flatpixels[flatnum].flags;
         lpl.sizeShift = flatpixels[flatnum].sizeShift;
-        lpl.spinAngle = spinangle;
-        lpl.spinBaseX = lpl.x;
-        lpl.spinBaseY = lpl.y;
-        lpl.spinBaseXScale = lpl.basexscale;
-        lpl.spinBaseYScale = lpl.baseyscale;
-
-        if (spinangle)
+        spinangle = 0;
+        if (lpl.flags & FLF_SPIN)
         {
-            fixed_t x = lpl.x;
-            fixed_t y = lpl.y;
+            spinangle = (angle_t)(leveltime << 24);
+            angle = spinangle >> ANGLETOFINESHIFT;
+            lpl.spinCos = finecosine(angle);
+            lpl.spinSin = finesine(angle);
+            lpl.spinAngle = spinangle;
+            lpl.spinBaseX = lpl.x;
+            lpl.spinBaseY = lpl.y;
+            lpl.spinBaseXScale = lpl.basexscale;
+            lpl.spinBaseYScale = lpl.baseyscale;
 
-            lpl.x = FixedMul(x, lpl.spinCos) + FixedMul(y, lpl.spinSin);
-            lpl.y = FixedMul(y, lpl.spinCos) - FixedMul(x, lpl.spinSin);
-            lpl.angle += spinangle;
-            angle = (lpl.angle - ANG90) >> ANGLETOFINESHIFT;
-            lpl.basexscale = FixedDiv(finecosine(angle), centerXFrac);
-            lpl.baseyscale = -FixedDiv(finesine(angle), centerXFrac);
+            if (spinangle)
+            {
+                fixed_t x = lpl.x;
+                fixed_t y = lpl.y;
+
+                lpl.x = FixedMul(x, lpl.spinCos) + FixedMul(y, lpl.spinSin);
+                lpl.y = FixedMul(y, lpl.spinCos) - FixedMul(x, lpl.spinSin);
+                lpl.angle += spinangle;
+                angle = (lpl.angle - ANG90) >> ANGLETOFINESHIFT;
+                lpl.basexscale = FixedDiv(finecosine(angle), centerXFrac);
+                lpl.baseyscale = -FixedDiv(finesine(angle), centerXFrac);
+            }
         }
 
 #ifdef MARS
