@@ -23,16 +23,10 @@ typedef enum
 {
 	mi_game, 
 	mi_controls,
-	mi_audio,
 	mi_video,
 	mi_camerapan,
 	mi_spindash,
 	mi_help,
-
-	mi_soundvol,
-	mi_music,
-	mi_musicvol,
-//	mi_sfxdriver,
 
 	mi_resolution,
 	mi_anamorphic,
@@ -140,51 +134,24 @@ void O_Init (void)
 	menuitem[mi_controls].y = STARTY+ITEMSPACE;
 	menuitem[mi_controls].screen = ms_controls;
 
-	menuitem[mi_audio].name = "AUDIO";
-	menuitem[mi_audio].x = ITEMX;
-	menuitem[mi_audio].y = STARTY+ITEMSPACE*2;
-	menuitem[mi_audio].screen = ms_audio;
-
 	menuitem[mi_video].name = "VIDEO";
 	menuitem[mi_video].x = ITEMX;
-	menuitem[mi_video].y = STARTY+ITEMSPACE*3;
+	menuitem[mi_video].y = STARTY+ITEMSPACE*2;
 	menuitem[mi_video].screen = ms_video;
 
 	menuitem[mi_camerapan].name = "CAMERA";
 	menuitem[mi_camerapan].x = ITEMX;
-	menuitem[mi_camerapan].y = STARTY+ITEMSPACE*4;
+	menuitem[mi_camerapan].y = STARTY+ITEMSPACE*3;
 
 	menuitem[mi_spindash].name = "SPINDASH";
 	menuitem[mi_spindash].x = ITEMX;
-	menuitem[mi_spindash].y = STARTY+ITEMSPACE*5;
+	menuitem[mi_spindash].y = STARTY+ITEMSPACE*4;
 
 	menuitem[mi_help].name = "HELP / ABOUT";
 	menuitem[mi_help].x = ITEMX;
-	menuitem[mi_help].y = STARTY+ITEMSPACE*6;
+	menuitem[mi_help].y = STARTY+ITEMSPACE*5;
 	menuitem[mi_help].screen = ms_help;
 
-	menuitem[mi_soundvol].name = "Sfx volume";
-	menuitem[mi_soundvol].x = ITEMX - 32;
-	menuitem[mi_soundvol].y = STARTY;
-	menuitem[mi_soundvol].slider = si_sfxvolume+1;
-	sliders[si_sfxvolume].maxval = 4;
-	sliders[si_sfxvolume].curval = 4*sfxvolume/64;
-
-	menuitem[mi_music].name = "Music";
-	menuitem[mi_music].x = ITEMX - 32;
-	menuitem[mi_music].y = STARTY+ITEMSPACE*2;
-
-	menuitem[mi_musicvol].name = "CDA volume";
-	menuitem[mi_musicvol].x = ITEMX - 32;
-	menuitem[mi_musicvol].y = STARTY + ITEMSPACE * 3;
-	menuitem[mi_musicvol].slider = si_musvolume+1;
-	sliders[si_musvolume].maxval = 8;
-	sliders[si_musvolume].curval = 8*musicvolume/64;
-/*
-	menuitem[mi_sfxdriver].name = "SFX driver";
-	menuitem[mi_sfxdriver].x = ITEMX;
-	menuitem[mi_sfxdriver].y = STARTY+ITEMSPACE*5;
-*/
 	menuitem[mi_resolution].name = "Resolution";
 	menuitem[mi_resolution].x = ITEMX;
 	menuitem[mi_resolution].y = STARTY;
@@ -225,18 +192,6 @@ void O_Init (void)
 	menuscreen[ms_controls].name = "CONTROLS";
 	menuscreen[ms_controls].firstitem = mi_controltype;
 	menuscreen[ms_controls].numitems = 1;
-
-	menuscreen[ms_audio].name = "AUDIO";
-	menuscreen[ms_audio].firstitem = mi_soundvol;
-	menuscreen[ms_audio].numitems = mi_music - mi_soundvol + 1;
-
-	cd_avail = S_CDAvailable();
-	if (cd_avail) /* CDA or MD+ */
-	{
-//		menuscreen[ms_audio].numitems++;
-		if (cd_avail & 0x1) /* CD, not MD+ */
-			menuscreen[ms_audio].numitems++;
-	}
 
 	menuscreen[ms_video].name = "VIDEO";
 	menuscreen[ms_video].firstitem = mi_anamorphic;
@@ -442,12 +397,6 @@ void O_Control (player_t *player)
 				case mi_spindash:
 					spindashPlayerOriented = !spindashPlayerOriented;
 					break;
-				case mi_soundvol:
-					sfxvolume = 64 * slider->curval / slider->maxval;
-					break;
-				case mi_musicvol:
-					musicvolume = 64 * slider->curval / slider->maxval;
-					break;
 				case mi_resolution:
 					R_SetViewportSize(slider->curval);
 					break;
@@ -513,52 +462,6 @@ void O_Control (player_t *player)
 						controltype &= 1;
 					}
 					UpdateControllerInputs();
-				}
-			}
-			else if (screenpos == ms_audio)
-			{
-				int oldmusictype = o_musictype;
-				int oldsfxdriver = o_sfxdriver;
-
-				if (buttons & BT_ACTION_RIGHT)
-				{
-					switch (itemno) {
-					case mi_music:
-						if (++o_musictype > mustype_cd)
-							o_musictype = mustype_cd;
-						if (o_musictype == mustype_cd && !S_CDAvailable())
-							o_musictype = mustype_fm;
-						break;
-/*					case mi_sfxdriver:
-						if (++o_sfxdriver > sfxdriver_pwm)
-							o_sfxdriver = sfxdriver_pwm;
-						break;*/
-					}
-				}
-
-				if (buttons & BT_ACTION_LEFT)
-				{
-					switch (itemno) {
-					case mi_music:
-						if (--o_musictype < mustype_none)
-							o_musictype = mustype_none;
-						break;
-/*					case mi_sfxdriver:
-						if (--o_sfxdriver < sfxdriver_auto)
-							o_sfxdriver = sfxdriver_auto;
-						break;*/
-					}
-				}
-
-				if (oldmusictype != o_musictype)
-				{
-					S_SetMusicType(o_musictype);
-					sound = sfx_None;
-				}
-
-				if (oldsfxdriver != o_sfxdriver)
-				{
-					S_SetSoundDriver(o_sfxdriver);
 				}
 			}
 			else if (screenpos == ms_main)
@@ -721,9 +624,7 @@ void O_Drawer (void)
 	{
 		VINT cursorX = CURSORX;
 
-		if (screenpos == ms_audio)
-			cursorX -= 32;
-		else if (screenpos == ms_video)
+		if (screenpos == ms_video)
 			cursorX -= 32;
 
 		DrawJagobjLump(o_cursor1, cursorX, items[cursorpos].y - 2, NULL, NULL);
@@ -752,38 +653,8 @@ void O_Drawer (void)
 /*			menuitem[i].y + 20,slider[i].curval);  */
 		}
 	}
-	
-	if (screenpos == ms_audio)
-	{
-		switch (o_musictype) {
-		case mustype_none:
-			V_DrawStringLeft(&menuFont, menuitem[mi_music].x + 85, menuitem[mi_music].y, "off");
-			break;
-		case mustype_fm:
-			V_DrawStringLeft(&menuFont, menuitem[mi_music].x + 85, menuitem[mi_music].y, "fm");
-			break;
-		case mustype_cd:
-			V_DrawStringLeft(&menuFont, menuitem[mi_music].x + 85, menuitem[mi_music].y, "cd");
-			break;
-		}
-/*
-		if (menuscreen[ms_audio].numitems > 3)
-		{
-			switch (o_sfxdriver) {
-			case sfxdriver_auto:
-				V_DrawStringLeft(&menuFont, menuitem[mi_sfxdriver].x + 150, menuitem[mi_sfxdriver].y, "auto");
-				break;
-			case sfxdriver_mcd:
-				V_DrawStringLeft(&menuFont, menuitem[mi_sfxdriver].x + 150, menuitem[mi_sfxdriver].y, "mcd");
-				break;
-			case sfxdriver_pwm:
-				V_DrawStringLeft(&menuFont, menuitem[mi_sfxdriver].x + 150, menuitem[mi_sfxdriver].y, "pwm");
-				break;
-			}
-		}*/
-	}
 
-	else if (screenpos == ms_video)
+	if (screenpos == ms_video)
 	{
 /*		char tmp[32];
 		D_snprintf(tmp, sizeof(tmp), "%dx%d", viewportWidth, viewportHeight);
