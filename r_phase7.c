@@ -19,15 +19,11 @@ typedef struct localplane_s
     visplane_t* pl;
     fixed_t height;
     angle_t angle;
-    angle_t spinAngle;
     fixed_t x, y;
-    fixed_t spinBaseX, spinBaseY;
-    fixed_t spinBaseXScale, spinBaseYScale;
     uint16_t xoff;
     uint16_t yoff;
     uint16_t flags;
     int16_t sizeShift;
-    fixed_t spinCos, spinSin;
 #ifndef SIMPLELIGHT
     int lightmin;
 #endif
@@ -50,6 +46,10 @@ typedef struct localplane_s
     unsigned maxmip;
     int mipsize[MIPLEVELS];
 #endif
+    angle_t spinAngle;
+    fixed_t spinBaseX, spinBaseY;
+    fixed_t spinBaseXScale, spinBaseYScale;
+    fixed_t spinCos, spinSin;
 } localplane_t;
 
 static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2) ATTR_DATA_CACHE_ALIGN;
@@ -299,29 +299,35 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     }
 #endif
 
-    if (lpl->flags & FLF_WAVY)
+    
+    if (!(lpl->flags & FLF_SPIN))
     {
-        const int x_offset = 0;
-        const int y_offset = 56;
-        const int x_rate = leveltime << 1;
-        const int y_rate = x_rate + leveltime;
-        const int x_length = distance >> 15;
-        const int y_length = distance >> 15;
+        if (lpl->flags & FLF_WAVY)
+        {
+            const int x_offset = 0;
+            const int y_offset = 56;
+            const int x_rate = leveltime << 1;
+            const int y_rate = x_rate + leveltime;
+            const int x_length = distance >> 15;
+            const int y_length = distance >> 15;
 
-        const int xfrac_inc = (wave_table[(x_offset + x_rate + x_length) & 127] << (FRACBITS-4));
-        const int yfrac_inc = (wave_table[(y_offset + y_rate + y_length) & 127] << (FRACBITS-0));
+            const int xfrac_inc = (wave_table[(x_offset + x_rate + x_length) & 127] << (FRACBITS-4));
+            const int yfrac_inc = (wave_table[(y_offset + y_rate + y_length) & 127] << (FRACBITS-0));
 
-        xfrac += xfrac_inc;
-        yfrac += yfrac_inc;
+            xfrac += xfrac_inc;
+            yfrac += yfrac_inc;
 
-        if (IsTitleScreen()) {
-            // More dramatic for the title screen.
-            xfrac += (xfrac_inc << 1);
-            yfrac += (yfrac_inc << 1);
+            if (IsTitleScreen()) {
+                // More dramatic for the title screen.
+                xfrac += (xfrac_inc << 1);
+                yfrac += (yfrac_inc << 1);
+            }
         }
-    }
 
-    if (lpl->flags & FLF_SPIN)
+        drawspan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
+            lpl->ds_source[miplevel], mipsizeX, mipsizeY);
+    }
+    else
     {
         angle_t baseangle = (lpl->angle - lpl->spinAngle
             + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
@@ -334,9 +340,6 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
             mapXfrac, mapYfrac, mapXstep, mapYstep,
             lpl, lpl->ds_source[miplevel], mipsizeX, mipsizeY, miplevel);
     }
-    else
-        drawspan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
-            lpl->ds_source[miplevel], mipsizeX, mipsizeY);
 }
 
 //
@@ -510,7 +513,6 @@ static void R_DrawPlanes2(int isFOF)
     while ((pl = R_GetNextPlane((uint16_t *)vd.gsortedvisplanes)) != NULL)
     {
         int light;
-        angle_t spinangle;
 
         if (!isFOF && (pl->flags & VPFLAGS_ISFOF))
             continue;
@@ -559,10 +561,9 @@ static void R_DrawPlanes2(int isFOF)
 
         lpl.flags = flatpixels[flatnum].flags;
         lpl.sizeShift = flatpixels[flatnum].sizeShift;
-        spinangle = 0;
         if (lpl.flags & FLF_SPIN)
         {
-            spinangle = (angle_t)(leveltime << 24);
+            angle_t spinangle = (angle_t)(leveltime << 24);
             angle = spinangle >> ANGLETOFINESHIFT;
             lpl.spinCos = finecosine(angle);
             lpl.spinSin = finesine(angle);
