@@ -924,8 +924,6 @@ void Scene_5_Tick(scene_5_t *scene)
 		scene->radar = swap;
 		scene->scene.backgroundX = 160 - (scene->scene.background->width >> 1);
 		scene->scene.backgroundY = 128 - scene->scene.background->height;
-
-		scene->sweep = W_CacheLumpNum(scene->picSweep, PU_LEVEL);
 	}
 }
 
