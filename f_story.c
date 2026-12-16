@@ -21,6 +21,7 @@ short phaseFrameCount = 0;
 
 #ifdef STORYDEBUG
 int last_bgm_sync_command = 0;
+boolean ignoreBgmSyncCommands = false;
 #endif
 
 typedef struct
@@ -300,81 +301,6 @@ uint16_t RGBto15bpp(uint8_t r, uint8_t g, uint8_t b)
 	return word;
 }
 
-/*
-void DebugControls()
-{
-	if ((ticrealbuttons & BT_ACTION_MODE) && !(oldticrealbuttons & BT_ACTION_MODE)) {
-		test_always_zoom ^= true;
-	}
-
-	if (ticrealbuttons & BT_ACTION_START) {
-		test_always_zoom = false;
-		test_x_pos = 0;
-		test_y_pos = 0;
-		test_x_zoom = 0;
-		test_y_zoom = 0;
-	}
-
-	if (ticrealanalogx == 0 && ticrealanalogy == 0) {
-		if (ticrealbuttons & BT_ACTION_UP) {
-			test_y_pos -= 0x40000;
-		}
-		else if (ticrealbuttons & BT_ACTION_DOWN) {
-			test_y_pos += 0x40000;
-		}
-
-		if (ticrealbuttons & BT_ACTION_LEFT) {
-			test_x_pos -= 0x40000;
-		}
-		else if (ticrealbuttons & BT_ACTION_RIGHT) {
-			test_x_pos += 0x40000;
-		}
-	}
-	else {
-		if (D_abs(ticrealanalogx) > 0x1F || (D_abs(ticrealanalogy) > 0x1F && D_abs(ticrealanalogx) > 0x0F)) {
-			test_x_pos += (ticrealanalogx << 10);
-		}
-
-		if (D_abs(ticrealanalogy) > 0x1F || (D_abs(ticrealanalogx) > 0x1F && D_abs(ticrealanalogy) > 0x0F)) {
-			test_y_pos += (ticrealanalogy << 10);
-		}
-	}
-
-	if (ticrealanalogt == 0) {
-		if (ticrealbuttons & BT_ACTION_CAMLEFT) {
-			test_x_zoom -= 0x1800;
-			test_y_zoom -= 0x1800;
-		}
-		else if (ticrealbuttons & BT_ACTION_CAMRIGHT) {
-			test_x_zoom += 0x1800;
-			test_y_zoom += 0x1800;
-		}
-	}
-	else if (ticrealanalogt > 0x1F) {
-		test_x_zoom += ((ticrealanalogt-0x1F) << 6);
-		test_y_zoom += ((ticrealanalogt-0x1F) << 6);
-	}
-	else if (ticrealanalogt < -0x1F) {
-		test_x_zoom += ((ticrealanalogt+0x1F) << 6);
-		test_y_zoom += ((ticrealanalogt+0x1F) << 6);
-	}
-
-	if (test_x_zoom < -0xFE00) {
-		test_x_zoom = -0xFE00;
-	}
-	else if (test_x_zoom > 0xFFFFFF) {
-		test_x_zoom = 0xFFFFFF;
-	}
-
-	if (test_y_zoom < -0xFE00) {
-		test_y_zoom = -0xFE00;
-	}
-	else if (test_y_zoom > 0xFFFFFF) {
-		test_y_zoom = 0xFFFFFF;
-	}
-}
-*/
-
 
 void NextScene()
 {
@@ -402,6 +328,62 @@ void NextPhase()
 
 	phaseFrameCount = 0;
 }
+
+#ifdef STORYDEBUG
+void PrevScene()
+{
+	introScenes[currentScene]->stop(introScenes[currentScene]);
+
+	currentScene--;
+	//if (currentScene >= NUMSCENES) // We're done. How to signal?
+	//	currentScene = currentScene-1;
+
+	if (currentScene >= 0) {
+		currentPhase = 0;
+		introScenes[currentScene]->init(introScenes[currentScene]);
+	}
+	else {
+		currentScene = 0;
+	}
+
+	sceneFrameCount = 0;
+	phaseFrameCount = 0;
+
+	// A transition or something?
+	StartTransition();
+}
+
+void RestartScene()
+{
+	introScenes[currentScene]->stop(introScenes[currentScene]);
+
+	currentPhase = 0;
+	introScenes[currentScene]->init(introScenes[currentScene]);
+
+	sceneFrameCount = 0;
+	phaseFrameCount = 0;
+
+	// A transition or something?
+	StartTransition();
+}
+
+void PrevPhase()
+{
+	currentPhase--;
+	if (currentPhase < 0) {
+		//currentPhase = 0;
+		RestartScene();
+	}
+
+	phaseFrameCount = 0;
+}
+
+void RestartPhase()
+{
+	phaseFrameCount = 0;
+}
+#endif
+
 
 void TIC_Text(storyscene_t *scene)
 {
@@ -998,6 +980,7 @@ void Scene_5_Draw(scene_5_t *scene)
 		}
 	}
 	else if (currentPhase == 1) {
+		// Radar screen
 		if (phaseFrameCount <= 2) {
 			if (phaseFrameCount == 0)
 			{
@@ -4002,6 +3985,9 @@ void DrawStoryDebug()
 			V_DrawChar_15bpp(&menuFont, (320-(8*22))-(i<<3), 200-(8*2), 'A'-10 + digit);
 		}
 	}
+	if (ignoreBgmSyncCommands) {
+		V_DrawChar_15bpp(&menuFont, (320-(8*21)), 200-(8*2), '*');
+	}
 
 	// Draw scene number.
 	for (int i=0; i < 2; i++) {
@@ -4080,7 +4066,35 @@ int TIC_Story (void)
 	sceneFrameCount++;
 	phaseFrameCount++;
 
-	//DebugControls();
+#ifdef STORYDEBUG
+	if ((ticrealbuttons & BT_B && !(oldticrealbuttons & BT_B))) {
+		ignoreBgmSyncCommands ^= 1;
+	}
+	if ((ticrealbuttons & BT_X) && !(oldticrealbuttons & BT_X)) {
+		if (ticrealbuttons & BT_MODE) {
+			PrevPhase();
+		}
+		else {
+			PrevScene();
+		}
+	}
+	else if ((ticrealbuttons & BT_Y) && !(oldticrealbuttons & BT_Y)) {
+		if (ticrealbuttons & BT_MODE) {
+			RestartPhase();
+		}
+		else {
+			RestartScene();
+		}
+	}
+	else if ((ticrealbuttons & BT_Z) && !(oldticrealbuttons & BT_Z)) {
+		if (ticrealbuttons & BT_MODE) {
+			NextPhase();
+		}
+		else {
+			NextScene();
+		}
+	}
+#endif
 
 	// Command format:
 	// 0000000x sssssppp
@@ -4088,6 +4102,9 @@ int TIC_Story (void)
 	// s - Scene number (0-31)
 	// p - Phase number (0-7)
 
+#ifdef STORYDEBUG
+	if (!ignoreBgmSyncCommands) {
+#endif
 	if (bgm_sync_command != 0) {
 		//currentPhase = (bgm_sync_command & 7);
 		//currentScene = ((bgm_sync_command >> 3) & 0x1F);
@@ -4106,6 +4123,9 @@ int TIC_Story (void)
 
 		bgm_sync_command = 0;
 	}
+#ifdef STORYDEBUG
+	}
+#endif
 
 	if ((ticrealbuttons & BT_ACTION_START && !(oldticrealbuttons & BT_ACTION_START)) || currentScene >= NUMSCENES) {
 		exit = ga_startnew;
