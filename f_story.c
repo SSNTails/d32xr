@@ -4,14 +4,10 @@
 #include "marshw.h"
 #include "r_local.h"
 
-//boolean test_always_zoom = false;
-//fixed_t test_x_zoom = 0;
-//fixed_t test_y_zoom = 0;
-//fixed_t test_x_pos = 0;
-//fixed_t test_y_pos = 0;
 
 boolean transitionInProgress = false;
 boolean transitionDirection = 0;
+uint8_t transitionHeight = 0;
 int8_t transitionCount = 0;
 int currentPhase = 0;
 int currentScene = 0;
@@ -57,7 +53,6 @@ typedef struct
 
 typedef struct storyscene_s
 {
-	VINT transitionOutHeight;
 	VINT picLump;
 	jagobj_t *background;
 	VINT backgroundX;
@@ -457,6 +452,14 @@ void DrawText(storyscene_t *scene)
 }
 
 void StartTransition(void) {
+	transitionHeight = 204;
+	transitionCount = 8;
+	transitionDirection = 0;
+	transitionInProgress = true;
+}
+
+void StartPartialTransition(int height) {
+	transitionHeight = height;
 	transitionCount = 8;
 	transitionDirection = 0;
 	transitionInProgress = true;
@@ -482,13 +485,12 @@ void RunTransition(void) {
 void TransitionOut(void) {
 	transitionCount--;
 
-	int transitionOutHeight = introScenes[currentScene]->transitionOutHeight;
 	pixel_t *framebuffer;
 
 	if (transitionCount >= 0) {
 		framebuffer = I_FrameBuffer() + (transitionCount * 320);
 
-		for (int section = transitionCount; section < transitionOutHeight; section += 8) {
+		for (int section = transitionCount; section < transitionHeight; section += 8) {
 			for (int x=0; x < 320; x += 4) {
 				*framebuffer++ = 0;
 				*framebuffer++ = 0;
@@ -502,7 +504,7 @@ void TransitionOut(void) {
 	if (transitionCount < 7) {
 		framebuffer = I_FrameBuffer() + ((transitionCount+1) * 320);
 
-		for (int section = transitionCount+1; section < transitionOutHeight; section += 8) {
+		for (int section = transitionCount+1; section < transitionHeight; section += 8) {
 			for (int x=0; x < 320; x += 4) {
 				*framebuffer++ = 0;
 				*framebuffer++ = 0;
@@ -575,8 +577,6 @@ void Scene_1_Init(scene_1_t *scene)
 
 void Scene_1_Tick(scene_1_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	scene->satX += (finesine(2048 - (sceneFrameCount<<1)) >> 2);
 	scene->satY -= (finesine(2048 - (sceneFrameCount<<2)) >> 5);
 	scene->satZ -= 96 - (sceneFrameCount >> 4) - (sceneFrameCount >> 5);
@@ -639,8 +639,6 @@ void Scene_1_Draw(scene_1_t *scene)
 	scene->prevSatX[0] = (scene->satX >> 16) & 0x1FF;
 	scene->prevSatY[0] = (scene->satY >> 16) & 0xFF;
 	scene->prevSatZ[0] = scene->satZ;
-
-	DrawText(&scene->scene);
 }
 
 void Scene_1_Stop(scene_1_t *scene)
@@ -660,7 +658,6 @@ void Scene_2_Init(scene_2_t *scene)
 
 void Scene_2_Tick(scene_2_t *scene)
 {
-	TIC_Text(&scene->scene);
 }
 
 void Scene_2_Draw(scene_2_t *scene)
@@ -680,9 +677,6 @@ void Scene_2_Draw(scene_2_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
-
 }
 
 void Scene_2_Stop(scene_2_t *scene)
@@ -701,7 +695,6 @@ void Scene_3_Init(scene_3_t *scene)
 
 void Scene_3_Tick(scene_3_t *scene)
 {
-	TIC_Text(&scene->scene);
 }
 
 void Scene_3_Draw(scene_3_t *scene)
@@ -721,8 +714,6 @@ void Scene_3_Draw(scene_3_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_3_Stop(scene_3_t *scene)
@@ -744,7 +735,6 @@ void Scene_4_Init(scene_4_t *scene)
 
 void Scene_4_Tick(scene_4_t *scene)
 {
-	TIC_Text(&scene->scene);
 }
 
 void Scene_4_Draw(scene_4_t *scene)
@@ -860,8 +850,6 @@ void Scene_4_Draw(scene_4_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_4_Stop(scene_4_t *scene)
@@ -899,8 +887,6 @@ void Scene_5_Init(scene_5_t *scene)
 
 void Scene_5_Tick(scene_5_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	if ((sceneFrameCount & 7) == 0)
 	{
 		scene->animationCounter++;
@@ -982,7 +968,7 @@ void Scene_5_Draw(scene_5_t *scene)
 		if (phaseFrameCount <= 2) {
 			if (phaseFrameCount == 0)
 			{
-				StartTransition();
+				StartPartialTransition(128);
 			}
 			else {
 				// Clear to black
@@ -1149,8 +1135,6 @@ void Scene_5_Draw(scene_5_t *scene)
 			}
 		}
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_5_Stop(scene_5_t *scene)
@@ -1190,7 +1174,6 @@ void Scene_6_Init(scene_6_t *scene)
 void Scene_6_Tick(scene_6_t *scene)
 {
 	int16_t lastTextPos = scene->scene.textPos;
-	TIC_Text(&scene->scene);
 
 	if (scene->scene.textPos != lastTextPos)
 	{
@@ -1302,8 +1285,6 @@ void Scene_6_Draw(scene_6_t *scene)
 		true,
 		I_FrameBuffer()
 	);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_6_Stop(scene_6_t *scene)
@@ -1331,8 +1312,6 @@ void Scene_7_Init(scene_7_t *scene)
 
 void Scene_7_Tick(scene_7_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	if (currentPhase == 0)
 	{
 		if (phaseFrameCount >= 6 * 60)
@@ -1409,8 +1388,6 @@ void Scene_7_Draw(scene_7_t *scene)
 			gfx->width, gfx->height,
 			320, false, I_FrameBuffer());
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_7_Stop(scene_7_t *scene)
@@ -1445,8 +1422,6 @@ void Scene_8_Init(scene_8_t *scene)
 
 void Scene_8_Tick(scene_8_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	if ((sceneFrameCount & 7) == 0)
 	{
 		scene->barAnim++;
@@ -1687,8 +1662,6 @@ void Scene_8_Draw(scene_8_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_8_Stop(scene_8_t *scene)
@@ -1737,8 +1710,6 @@ void Scene_9_Init(scene_9_t *scene)
 
 void Scene_9_Tick(scene_9_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	if (scene->zoomStartDelay)
 	{
 		scene->zoomStartDelay--;
@@ -1985,8 +1956,6 @@ void Scene_9_Draw(scene_9_t *scene)
 			}
 		}
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_9_Stop(scene_9_t *scene)
@@ -2044,8 +2013,6 @@ void Scene_10_Init(scene_10_t *scene)
 
 void Scene_10_Tick(scene_10_t *scene)
 {
-	TIC_Text(&scene->scene);
-
 	scene->bgScrollCount += 2;
 	scene->groundScrollCount += 8;
 
@@ -2429,8 +2396,6 @@ void Scene_10_Draw(scene_10_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_10_Stop(scene_10_t *scene)
@@ -2461,7 +2426,6 @@ void Scene_11_Init(scene_11_t *scene)
 
 void Scene_11_Tick(scene_11_t *scene)
 {
-	TIC_Text(&scene->scene);
 }
 
 void Scene_11_Draw(scene_11_t *scene)
@@ -2479,8 +2443,6 @@ void Scene_11_Draw(scene_11_t *scene)
 			false,
 			I_FrameBuffer()
 		);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_11_Stop(scene_11_t *scene)
@@ -2503,7 +2465,6 @@ void Scene_12_Init(scene_12_t *scene)
 void Scene_12_Tick(scene_12_t *scene)
 {
 	int16_t lastTextPos = scene->scene.textPos;
-	TIC_Text(&scene->scene);
 
 	if (scene->scene.textPos != lastTextPos)
 	{
@@ -2559,8 +2520,6 @@ void Scene_12_Draw(scene_12_t *scene)
 		false,
 		I_FrameBuffer()
 	);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_12_Stop(scene_12_t *scene)
@@ -2590,7 +2549,6 @@ void Scene_13_Init(scene_13_t *scene)
 
 void Scene_13_Tick(scene_13_t *scene)
 {
-	TIC_Text(&scene->scene);
 }
 
 void Scene_13_Draw(scene_13_t *scene)
@@ -2720,8 +2678,6 @@ void Scene_13_Draw(scene_13_t *scene)
 			I_FrameBuffer()
 		);
 	}
-
-	DrawText(&scene->scene);
 }
 
 void Scene_13_Stop(scene_13_t *scene)
@@ -3193,7 +3149,6 @@ void Scene_14_Init(scene_14_t *scene)
 void Scene_14_Tick(scene_14_t *scene)
 {
 	int16_t lastTextPos = scene->scene.textPos;
-	TIC_Text(&scene->scene);
 
 	if (scene->scene.textPos != lastTextPos)
 	{
@@ -3249,8 +3204,6 @@ void Scene_14_Draw(scene_14_t *scene)
 			false,
 			I_FrameBuffer()
 		);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_14_Stop(scene_14_t *scene)
@@ -3280,7 +3233,6 @@ void Scene_15_Init(scene_15_t *scene)
 void Scene_15_Tick(scene_15_t *scene)
 {
 	int16_t lastTextPos = scene->scene.textPos;
-	TIC_Text(&scene->scene);
 
 	if (scene->scene.textPos != lastTextPos)
 	{
@@ -3356,8 +3308,6 @@ void Scene_15_Draw(scene_15_t *scene)
 			false,
 			I_FrameBuffer()
 		);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_15_Stop(scene_15_t *scene)
@@ -3386,7 +3336,6 @@ void Scene_16_Init(scene_16_t *scene)
 void Scene_16_Tick(scene_16_t *scene)
 {
 	int16_t lastTextPos = scene->scene.textPos;
-	TIC_Text(&scene->scene);
 
 	if (scene->scene.textPos != lastTextPos)
 	{
@@ -3460,8 +3409,6 @@ void Scene_16_Draw(scene_16_t *scene)
 		false,
 		I_FrameBuffer()
 	);
-
-	DrawText(&scene->scene);
 }
 
 void Scene_16_Stop(scene_16_t *scene)
@@ -3622,7 +3569,6 @@ void BuildScenes()
 	int i = 0;
 
 	scene_1_t *scene1 = Z_Calloc(sizeof(*scene1), PU_STATIC);
-	scene1->scene.transitionOutHeight = 204;
 	scene1->scene.picLump = W_GetNumForName("PLANET");
 	scene1->picSatellite = W_GetNumForName("SATELLIT");
 	scene1->scene.text = intro1text;
@@ -3640,7 +3586,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene1;
 
 	scene_2_t *scene2 = Z_Calloc(sizeof(*scene2), PU_STATIC);
-	scene2->scene.transitionOutHeight = 204;
 	scene2->scene.picLump = W_GetNumForName("RSBG");
 	scene2->scene.text = intro2text;
 	scene2->scene.textCharDelayTics = scene2->scene.textCharDelayCounter = 4;
@@ -3657,7 +3602,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene2;
 
 	scene_3_t *scene3 = Z_Calloc(sizeof(*scene3), PU_STATIC);
-	scene3->scene.transitionOutHeight = 204;
 	scene3->scene.picLump = W_GetNumForName("PLANET2");
 	scene3->scene.text = intro3text;
 	scene3->scene.textCharDelayTics = scene3->scene.textCharDelayCounter = 4;
@@ -3674,7 +3618,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene3;
 
 	scene_4_t *scene4 = Z_Calloc(sizeof(*scene4), PU_STATIC);
-	scene4->scene.transitionOutHeight = 204;
 	scene4->scene.picLump = W_GetNumForName("ROCKBG");
 	scene4->scene.text = intro4text;
 	scene4->scene.textCharDelayTics = scene4->scene.textCharDelayCounter = 4;
@@ -3691,7 +3634,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene4;
 
 	scene_5_t *scene5 = Z_Calloc(sizeof(*scene5), PU_STATIC);
-	scene5->scene.transitionOutHeight = 204;
 	scene5->scene.picLump = W_GetNumForName("EGGMAD");
 	scene5->picRadar = W_GetNumForName("RADARBG");
 	scene5->picSweep = W_GetNumForName("RSWEEP");
@@ -3710,7 +3652,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene5;
 
 	scene_6_t *scene6 = Z_Calloc(sizeof(*scene6), PU_STATIC);
-	scene6->scene.transitionOutHeight = 204;
 	scene6->scene.picLump = W_GetNumForName("THINKBG");
 	scene6->scene.text = intro6text;
 	scene6->scene.textCharDelayTics = scene6->scene.textCharDelayCounter = 4;
@@ -3729,7 +3670,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene6;
 
 	scene_7_t *scene7 = Z_Calloc(sizeof(*scene7), PU_STATIC);
-	scene7->scene.transitionOutHeight = 204;
 	scene7->scene.picLump = W_GetNumForName("SLEEP1");
 	scene7->scene.text = intro7text;
 	scene7->scene.textCharDelayTics = scene7->scene.textCharDelayCounter = 4;
@@ -3746,7 +3686,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene7;
 
 	scene_8_t *scene8 = Z_Calloc(sizeof(*scene8), PU_STATIC);
-	scene8->scene.transitionOutHeight = 204;
 	scene8->scene.picLump = W_GetNumForName("TARGETBG");
 	scene8->scene.text = intro8text;
 	scene8->scene.textCharDelayTics = scene8->scene.textCharDelayCounter = 4;
@@ -3763,7 +3702,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene8;
 
 	scene_9_t *scene9 = Z_Calloc(sizeof(*scene9), PU_STATIC);
-	scene9->scene.transitionOutHeight = 204;
 	scene9->scene.picLump = W_GetNumForName("SPRINGBG");
 	scene9->scene.text = intro9text;
 	scene9->scene.textCharDelayTics = scene9->scene.textCharDelayCounter = 4;
@@ -3808,7 +3746,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene9;
 
 	scene_10_t *scene10 = Z_Calloc(sizeof(*scene10), PU_STATIC);
-	scene10->scene.transitionOutHeight = 204;
 	scene10->scene.picLump = W_GetNumForName("RUNBG");
 	scene10->scene.text = intro10text;
 	scene10->scene.textCharDelayTics = scene10->scene.textCharDelayCounter = 4;
@@ -3825,7 +3762,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene10;
 
 	scene_11_t *scene11 = Z_Calloc(sizeof(*scene11), PU_STATIC);
-	scene11->scene.transitionOutHeight = 204;
 	scene11->scene.picLump = W_GetNumForName("EGGMOUNT");
 	scene11->scene.text = intro11text;
 	scene11->scene.textCharDelayTics = scene11->scene.textCharDelayCounter = 4;
@@ -3842,7 +3778,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene11;
 
 	scene_12_t *scene12 = Z_Calloc(sizeof(*scene12), PU_STATIC);
-	scene12->scene.transitionOutHeight = 204;
 	scene12->scene.picLump = W_GetNumForName("POINT");
 	scene12->scene.text = intro12text;
 	scene12->scene.textCharDelayTics = scene12->scene.textCharDelayCounter = 4;
@@ -3859,7 +3794,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene12;
 
 	scene_13_t *scene13 = Z_Calloc(sizeof(*scene13), PU_STATIC);
-	scene13->scene.transitionOutHeight = 204;
 	scene13->scene.picLump = W_GetNumForName("EJBG");
 	scene13->scene.text = intro13text;
 	scene13->scene.textCharDelayTics = scene13->scene.textCharDelayCounter = 4;
@@ -3876,7 +3810,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene13;
 
 	scene_13_a_t *scene13_a = Z_Calloc(sizeof(*scene13_a), PU_STATIC);
-	scene13_a->scene.transitionOutHeight = 204;
 	scene13_a->scene.picLump = W_GetNumForName("EJBG");
 	scene13_a->scene.init = (void(*)(storyscene_t *))Scene_13_A_Init;
 	scene13_a->scene.tic = (void(*)(storyscene_t *))Scene_13_A_Tick;
@@ -3885,7 +3818,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene13_a;
 
 	scene_13_b_t *scene13_b = Z_Calloc(sizeof(*scene13_b), PU_STATIC);
-	scene13_b->scene.transitionOutHeight = 204;
 	scene13_b->scene.picLump = W_GetNumForName("EJBG");
 	scene13_b->scene.init = (void(*)(storyscene_t *))Scene_13_B_Init;
 	scene13_b->scene.tic = (void(*)(storyscene_t *))Scene_13_B_Tick;
@@ -3894,7 +3826,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene13_b;
 
 	scene_14_t *scene14 = Z_Calloc(sizeof(*scene14), PU_STATIC);
-	scene14->scene.transitionOutHeight = 204;
 	scene14->scene.picLump = W_GetNumForName("SADTAILS");
 	scene14->scene.text = intro14text;
 	scene14->scene.textCharDelayTics = scene14->scene.textCharDelayCounter = 4;
@@ -3911,7 +3842,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene14;
 
 	scene_15_t *scene15 = Z_Calloc(sizeof(*scene15), PU_STATIC);
-	scene15->scene.transitionOutHeight = 204;
 	scene15->scene.picLump = W_GetNumForName("STALK");
 	scene15->scene.text = intro15text;
 	scene15->scene.textCharDelayTics = scene15->scene.textCharDelayCounter = 4;
@@ -3928,7 +3858,6 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene15;
 
 	scene_16_t *scene16 = Z_Calloc(sizeof(*scene16), PU_STATIC);
-	scene16->scene.transitionOutHeight = 204;
 	scene16->scene.picLump = W_GetNumForName("MOBG");
 	scene16->scene.text = intro16text;
 	scene16->scene.textCharDelayTics = scene16->scene.textCharDelayCounter = 4;
@@ -4132,6 +4061,8 @@ int TIC_Story (void)
 		introScenes[currentScene]->tic(introScenes[currentScene]);
 	}
 
+	TIC_Text(introScenes[currentScene]);
+
 	return exit;
 }
 
@@ -4158,6 +4089,9 @@ void DRAW_Story (void)
 	else {
 		introScenes[currentScene]->draw(introScenes[currentScene]);
 	}
+
+	DrawText(introScenes[currentScene]);
+
 #ifdef STORYDEBUG
 	DrawStoryDebug();
 #endif
