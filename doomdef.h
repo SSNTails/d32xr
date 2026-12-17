@@ -1065,7 +1065,7 @@ int I_ViewportYPos(void);
 int I_FrameBufferHeight(void);
 int I_IsPAL(void);
 
-void I_FillFrameBuffer (unsigned char palette_index);
+void I_FillFrameBuffer (unsigned char palette_index, boolean full);
 void I_ClearFrameBuffer (void);
 void I_ClearWorkBuffer(void);
 void I_ResetLineTable(void);

@@ -890,7 +890,7 @@ void START_LevelSelect (void)
 
 	for (int i = 0; i < 2; i++)
 	{
-		I_FillFrameBuffer(COLOR_THRU);
+		I_FillFrameBuffer(COLOR_THRU, false);
 		UpdateBuffer();
 	}
 

@@ -597,21 +597,21 @@ pixel_t	*I_ViewportBuffer (void)
 	return (pixel_t *)vb;
 }
 
-void I_FillFrameBuffer (unsigned char palette_index)
+void I_FillFrameBuffer (unsigned char palette_index, boolean full)
 {
 	const int long_fill = (palette_index << 24) | (palette_index << 16) | (palette_index << 8) | palette_index;
 	//const int line_count = I_FrameBufferHeight()+1 - (IsLevel() ? 11 : 0); // Allow for larger WorkBuffer on levels.
 	const int line_count = IsLevel() ? viewportHeight : 224;
 
 	int* p = (int*)framebuffer;
-	int* p_end = (int*)(framebuffer + 320 / 2 * line_count);
+	int* p_end = full ? (int*)(framebuffer + 131072 / 2) : (int*)(framebuffer + 320 / 2 * line_count);
 	while (p < p_end)
 		*p++ = long_fill; // Four bytes of black palette index
 }
 
 inline void I_ClearFrameBuffer (void)
 {
-	I_FillFrameBuffer(0x1F); // Black
+	I_FillFrameBuffer(0x1F, false); // Black
 }
 
 #ifdef BENCHMARK

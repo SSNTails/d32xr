@@ -797,7 +797,7 @@ void M_Drawer (void)
 				const int fillcolor = 0x8B;		// Dark blue
 
 				// Clear the entire screen.
-				I_FillFrameBuffer(fillcolor);
+				I_FillFrameBuffer(fillcolor, false);
 
 				RefreshTitle(true, colormap);
 				

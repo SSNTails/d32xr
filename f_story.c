@@ -3947,8 +3947,6 @@ void DrawStoryDebug()
 
 void START_Story (void)
 {
-	DoubleBufferSetup();	// Clear frame buffers to black.
-
 	screenCount = 0;
 
 	fadetime = 0;
@@ -3960,6 +3958,9 @@ void START_Story (void)
 
 	I_SetPalette(dc_playpals);
 
+	// Set to totally black
+	R_FadePalette(dc_playpals, (PALETTE_SHIFT_CLASSIC_FADE_TO_BLACK + 20), dc_cshift_playpals);
+
 	Z_FreeTags(mainzone);
 
 	R_InitColormap();
@@ -3968,11 +3969,9 @@ void START_Story (void)
 
 	for (int i = 0; i < 2; i++)
 	{
-		I_FillFrameBuffer(COLOR_THRU);
+		I_FillFrameBuffer(0, true);
 		UpdateBuffer();
 	}
-
-	effects_flags = EFFECTS_COPPER_ENABLED;
 
 	I_SetBankPageExplicit(7, 12, true);
 
@@ -4105,11 +4104,16 @@ void STOP_Story (void)
 	while (frame_sync == mars_vblank_count);
 	frame_sync = mars_vblank_count;
 
+	// Set to totally black
+	R_FadePalette(dc_playpals, (PALETTE_SHIFT_CLASSIC_FADE_TO_BLACK + 20), dc_cshift_playpals);
+
 	// Initialize framebuffers if necessary.
 	clearscreen = 2;
 	if (clearscreen > 0) {
 		h32_adjust = !upscalerOptimized;
 		Mars_SetVideoMode(MARS_VDP_MODE_256, 0);
+		I_FillFrameBuffer(0x1F, true);
+		UpdateBuffer();
 		clearscreen--;
 	}
 
@@ -4121,6 +4125,4 @@ void STOP_Story (void)
 
 	I_SetBankPageExplicit(6, 6, false);
 	I_SetBankPageExplicit(7, 7, true);
-
-	DoubleBufferSetup();	// Clear frame buffers to black.
 }
