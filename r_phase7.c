@@ -46,6 +46,10 @@ typedef struct localplane_s
     unsigned maxmip;
     int mipsize[MIPLEVELS];
 #endif
+    angle_t spinAngle;
+    fixed_t spinBaseX, spinBaseY;
+    fixed_t spinBaseXScale, spinBaseYScale;
+    fixed_t spinCos, spinSin;
 } localplane_t;
 
 static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2) ATTR_DATA_CACHE_ALIGN;
@@ -80,6 +84,108 @@ const int8_t wave_table[128] =
     -16, -16, -16, -16, -16, -16, -15, -15, -15, -15, -14, -14, -13, -13, -12, -12,
     -11, -11, -10, -10,  -9,  -8,  -8,  -7,  -6,  -6,  -5,  -4,  -4,  -3,  -2,  -1
 };
+
+static unsigned R_SpinSpanLength(fixed_t frac, fixed_t step, uint32_t period, unsigned remaining)
+{
+    uint32_t remainder = (uint32_t)frac & (period - 1);
+    uint32_t distance;
+    uint32_t speed;
+    uint32_t length;
+    fixed_t ratio;
+
+    if (step == 0)
+        return remaining;
+
+    speed = step > 0 ? (uint32_t)step : 0 - (uint32_t)step;
+    if (speed >= period)
+        return 1;
+
+    if (step > 0)
+    {
+        distance = period - remainder;
+        if ((uint64_t)speed * remaining < distance)
+            return remaining;
+        ratio = FixedDiv((fixed_t)distance, (fixed_t)speed);
+        length = ((uint32_t)ratio + FRACUNIT - 1) >> FRACBITS;
+    }
+    else
+    {
+        distance = remainder;
+        if (remaining > 1 && (uint64_t)speed * (remaining - 1) <= distance)
+            return remaining;
+        ratio = FixedDiv((fixed_t)distance, (fixed_t)speed);
+        length = (uint32_t)ratio >> FRACBITS;
+        if ((uint32_t)ratio & (FRACUNIT - 1))
+            ++length;
+        if (length == 0)
+            length = 1;
+    }
+
+    if (length < 1)
+        length = 1;
+    if (length > remaining)
+        length = remaining;
+
+    return (unsigned)length;
+}
+
+static void R_DrawSpinningSpan(int y, int x, int x2, int light,
+    fixed_t xfrac, fixed_t yfrac, fixed_t xstep, fixed_t ystep,
+    fixed_t mapXfrac, fixed_t mapYfrac, fixed_t mapXstep, fixed_t mapYstep,
+    localplane_t* lpl, inpixel_t* source, int mipsizeX, int mipsizeY, unsigned miplevel)
+{
+#ifdef FLATDRAW2X
+    const uint32_t mapPeriod = 128u << FRACBITS;
+#else
+    const uint32_t mapPeriod = 256u << FRACBITS;
+#endif
+    const fixed_t mapCenter = (fixed_t)(mapPeriod >> 1);
+    int remaining = x2 - x + 1;
+
+    while (remaining > 0)
+    {
+        unsigned countX = R_SpinSpanLength(mapXfrac, mapXstep, mapPeriod, remaining);
+        unsigned countY = R_SpinSpanLength(mapYfrac, mapYstep, mapPeriod, remaining);
+        unsigned count = countX < countY ? countX : countY;
+        fixed_t tileCenterX = (fixed_t)((uint32_t)mapXfrac & ~(mapPeriod - 1)) + mapCenter;
+        fixed_t tileCenterY = (fixed_t)((uint32_t)mapYfrac & ~(mapPeriod - 1)) + mapCenter;
+        fixed_t offsetX = -((fixed_t)lpl->xoff << FRACBITS);
+        fixed_t offsetY = (fixed_t)lpl->yoff << FRACBITS;
+        fixed_t translateX = tileCenterX - FixedMul(tileCenterX, lpl->spinCos)
+            - FixedMul(tileCenterY, lpl->spinSin)
+            + FixedMul(offsetX, lpl->spinCos) + FixedMul(offsetY, lpl->spinSin) - offsetX;
+        fixed_t translateY = tileCenterY - FixedMul(tileCenterY, lpl->spinCos)
+            + FixedMul(tileCenterX, lpl->spinSin)
+            + FixedMul(offsetY, lpl->spinCos) - FixedMul(offsetX, lpl->spinSin) - offsetY;
+        fixed_t translateYTexels = translateY * mipsizeY;
+
+        if (lpl->sizeShift > 0)
+            translateYTexels <<= lpl->sizeShift;
+        else if (lpl->sizeShift < 0)
+            translateYTexels >>= -lpl->sizeShift;
+
+#if MIPLEVELS > 1 && FLATMIPS
+        {
+            unsigned m = miplevel;
+            while (m-- > 0)
+            {
+                translateX >>= 1;
+                translateYTexels >>= 2;
+            }
+        }
+#endif
+
+        drawspan(y, x, x + count - 1, light, xfrac + translateX, yfrac + translateYTexels,
+            xstep, ystep, source, mipsizeX, mipsizeY);
+
+        xfrac = (fixed_t)((uint32_t)xfrac + (uint32_t)xstep * count);
+        yfrac = (fixed_t)((uint32_t)yfrac + (uint32_t)ystep * count);
+        mapXfrac = (fixed_t)((uint32_t)mapXfrac + (uint32_t)mapXstep * count);
+        mapYfrac = (fixed_t)((uint32_t)mapYfrac + (uint32_t)mapYstep * count);
+        x += count;
+        remaining -= count;
+    }
+}
 
 //
 // Render the horizontal spans determined by R_PlaneLoop
@@ -124,6 +230,7 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     if (miplevel > lpl->maxmip)
         miplevel = lpl->maxmip;
     mipsize = lpl->mipsize[miplevel];
+    mipsizeX = mipsizeY = mipsize;
 #else
     miplevel = 0;
     mipsizeX = flatpixels[flatnum].width;
@@ -192,29 +299,47 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     }
 #endif
 
-    if (lpl->flags & FLF_WAVY)
+    
+    if (!(lpl->flags & FLF_SPIN))
     {
-        const int x_offset = 0;
-        const int y_offset = 56;
-        const int x_rate = leveltime << 1;
-        const int y_rate = x_rate + leveltime;
-        const int x_length = distance >> 15;
-        const int y_length = distance >> 15;
+        if (lpl->flags & FLF_WAVY)
+        {
+            const int x_offset = 0;
+            const int y_offset = 56;
+            const int x_rate = leveltime << 1;
+            const int y_rate = x_rate + leveltime;
+            const int x_length = distance >> 15;
+            const int y_length = distance >> 15;
 
-        const int xfrac_inc = (wave_table[(x_offset + x_rate + x_length) & 127] << (FRACBITS-4));
-        const int yfrac_inc = (wave_table[(y_offset + y_rate + y_length) & 127] << (FRACBITS-0));
+            const int xfrac_inc = (wave_table[(x_offset + x_rate + x_length) & 127] << (FRACBITS-4));
+            const int yfrac_inc = (wave_table[(y_offset + y_rate + y_length) & 127] << (FRACBITS-0));
 
-        xfrac += xfrac_inc;
-        yfrac += yfrac_inc;
+            xfrac += xfrac_inc;
+            yfrac += yfrac_inc;
 
-        if (IsTitleScreen()) {
-            // More dramatic for the title screen.
-            xfrac += (xfrac_inc << 1);
-            yfrac += (yfrac_inc << 1);
+            if (IsTitleScreen()) {
+                // More dramatic for the title screen.
+                xfrac += (xfrac_inc << 1);
+                yfrac += (yfrac_inc << 1);
+            }
         }
-    }
 
-    drawspan(y, x, x2, light, xfrac, yfrac, xstep, ystep, lpl->ds_source[miplevel], mipsizeX, mipsizeY);
+        drawspan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
+            lpl->ds_source[miplevel], mipsizeX, mipsizeY);
+    }
+    else
+    {
+        angle_t baseangle = (lpl->angle - lpl->spinAngle
+            + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
+        fixed_t mapXfrac = lpl->spinBaseX + FixedMul(finecosine(baseangle), length);
+        fixed_t mapYfrac = lpl->spinBaseY - FixedMul(finesine(baseangle), length);
+        fixed_t mapXstep = FixedMul(distance, lpl->spinBaseXScale);
+        fixed_t mapYstep = FixedMul(distance, lpl->spinBaseYScale);
+
+        R_DrawSpinningSpan(y, x, x2, light, xfrac, yfrac, xstep, ystep,
+            mapXfrac, mapYfrac, mapXstep, mapYstep,
+            lpl, lpl->ds_source[miplevel], mipsizeX, mipsizeY, miplevel);
+    }
 }
 
 //
@@ -436,6 +561,31 @@ static void R_DrawPlanes2(int isFOF)
 
         lpl.flags = flatpixels[flatnum].flags;
         lpl.sizeShift = flatpixels[flatnum].sizeShift;
+        if (lpl.flags & FLF_SPIN)
+        {
+            angle_t spinangle = (angle_t)(leveltime << 24);
+            angle = spinangle >> ANGLETOFINESHIFT;
+            lpl.spinCos = finecosine(angle);
+            lpl.spinSin = finesine(angle);
+            lpl.spinAngle = spinangle;
+            lpl.spinBaseX = lpl.x;
+            lpl.spinBaseY = lpl.y;
+            lpl.spinBaseXScale = lpl.basexscale;
+            lpl.spinBaseYScale = lpl.baseyscale;
+
+            if (spinangle)
+            {
+                fixed_t x = lpl.x;
+                fixed_t y = lpl.y;
+
+                lpl.x = FixedMul(x, lpl.spinCos) + FixedMul(y, lpl.spinSin);
+                lpl.y = FixedMul(y, lpl.spinCos) - FixedMul(x, lpl.spinSin);
+                lpl.angle += spinangle;
+                angle = (lpl.angle - ANG90) >> ANGLETOFINESHIFT;
+                lpl.basexscale = FixedDiv(finecosine(angle), centerXFrac);
+                lpl.baseyscale = -FixedDiv(finesine(angle), centerXFrac);
+            }
+        }
 
 #ifdef MARS
         lpl.baseyscale *= flatpixels[flatnum].height; // TODO: Is this correct?
