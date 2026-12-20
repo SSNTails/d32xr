@@ -61,8 +61,6 @@ typedef struct storyscene_s
     int16_t textPos; // Position in the string of how far along the text has been printed
     int16_t textCharDelayTics; // Number of tics to wait before incrementing textPos
     int16_t textCharDelayCounter; // Decrement this. When it hits zero, textPos++
-    int16_t postTextDelay; // Number of tics to wait after printing all text before transitioning to the next scene
-	int16_t preTextDelay; // Number of tics to wait before beginning text printing
     rect_t textBox; // Bounding box to print text inside
 	int16_t curTextPosX;
 	int16_t curTextPosY;
@@ -382,12 +380,10 @@ void RestartPhase()
 
 void TIC_Text(storyscene_t *scene)
 {
-	if (scene->preTextDelay > 0)
-	{
-		scene->preTextDelay--;
-		if (scene->preTextDelay <= 0)
+	if (sceneFrameCount <= 30) {
+		if (sceneFrameCount == 30) {
 			scene->drawText = 2; // Start drawing text
-
+		}
 		return;
 	}
 
@@ -425,14 +421,6 @@ void TIC_Text(storyscene_t *scene)
 			scene->drawText = 2;
 		}
 	}
-	/*else // We're at the end
-	{
-		if (scene->postTextDelay > 0)
-			scene->postTextDelay--;
-
-		if (scene->postTextDelay <= 0)
-			NextScene();
-	}*/
 }
 
 void DrawText(storyscene_t *scene)
@@ -881,6 +869,7 @@ void Scene_5_Init(scene_5_t *scene)
 	scene->blip = W_CacheLumpName("RADBLIP", PU_LEVEL);
 
 	scene->blipShift = 6; // <= 5 means it draws
+	scene->animationCounter = 0;
 
 	S_StartSound(NULL, sfx_s3k_5f);
 }
@@ -3573,8 +3562,6 @@ void BuildScenes()
 	scene1->picSatellite = W_GetNumForName("SATELLIT");
 	scene1->scene.text = intro1text;
 	scene1->scene.textCharDelayTics = scene1->scene.textCharDelayCounter = 4;
-	scene1->scene.preTextDelay = TICRATE;
-	scene1->scene.postTextDelay = 2*TICRATE;
 	scene1->scene.textBox.x = 16;
 	scene1->scene.textBox.y = 128 + 8;
 	scene1->scene.textBox.width = 320 - (scene1->scene.textBox.x * 2);
@@ -3589,8 +3576,6 @@ void BuildScenes()
 	scene2->scene.picLump = W_GetNumForName("RSBG");
 	scene2->scene.text = intro2text;
 	scene2->scene.textCharDelayTics = scene2->scene.textCharDelayCounter = 4;
-	scene2->scene.preTextDelay = TICRATE;
-	scene2->scene.postTextDelay = 2*TICRATE;
 	scene2->scene.textBox.x = 16;
 	scene2->scene.textBox.y = 128 + 8;
 	scene2->scene.textBox.width = 320 - (scene2->scene.textBox.x * 2);
@@ -3605,8 +3590,6 @@ void BuildScenes()
 	scene3->scene.picLump = W_GetNumForName("PLANET2");
 	scene3->scene.text = intro3text;
 	scene3->scene.textCharDelayTics = scene3->scene.textCharDelayCounter = 4;
-	scene3->scene.preTextDelay = TICRATE;
-	scene3->scene.postTextDelay = 2*TICRATE;
 	scene3->scene.textBox.x = 16;
 	scene3->scene.textBox.y = 128 + 8;
 	scene3->scene.textBox.width = 320 - (scene3->scene.textBox.x * 2);
@@ -3621,8 +3604,6 @@ void BuildScenes()
 	scene4->scene.picLump = W_GetNumForName("ROCKBG");
 	scene4->scene.text = intro4text;
 	scene4->scene.textCharDelayTics = scene4->scene.textCharDelayCounter = 4;
-	scene4->scene.preTextDelay = TICRATE;
-	scene4->scene.postTextDelay = 2*TICRATE;
 	scene4->scene.textBox.x = 16;
 	scene4->scene.textBox.y = 128 + 8;
 	scene4->scene.textBox.width = 320 - (scene4->scene.textBox.x * 2);
@@ -3639,8 +3620,6 @@ void BuildScenes()
 	scene5->picSweep = W_GetNumForName("RSWEEP");
 	scene5->scene.text = intro5text;
 	scene5->scene.textCharDelayTics = scene5->scene.textCharDelayCounter = 4;
-	scene5->scene.preTextDelay = TICRATE;
-	scene5->scene.postTextDelay = 2*TICRATE;
 	scene5->scene.textBox.x = 16;
 	scene5->scene.textBox.y = 128 + 8;
 	scene5->scene.textBox.width = 320 - (scene5->scene.textBox.x * 2);
@@ -3655,8 +3634,6 @@ void BuildScenes()
 	scene6->scene.picLump = W_GetNumForName("THINKBG");
 	scene6->scene.text = intro6text;
 	scene6->scene.textCharDelayTics = scene6->scene.textCharDelayCounter = 4;
-	scene6->scene.preTextDelay = TICRATE;
-	scene6->scene.postTextDelay = 2*TICRATE;
 	scene6->scene.textBox.x = 182;
 	scene6->scene.textBox.y = 32;
 	scene6->scene.textBox.width = 320 - 184 - 32;
@@ -3673,8 +3650,6 @@ void BuildScenes()
 	scene7->scene.picLump = W_GetNumForName("SLEEP1");
 	scene7->scene.text = intro7text;
 	scene7->scene.textCharDelayTics = scene7->scene.textCharDelayCounter = 4;
-	scene7->scene.preTextDelay = TICRATE;
-	scene7->scene.postTextDelay = 4*TICRATE;
 	scene7->scene.textBox.x = 16;
 	scene7->scene.textBox.y = 128 + 8;
 	scene7->scene.textBox.width = 320 - (scene7->scene.textBox.x * 2);
@@ -3689,8 +3664,6 @@ void BuildScenes()
 	scene8->scene.picLump = W_GetNumForName("TARGETBG");
 	scene8->scene.text = intro8text;
 	scene8->scene.textCharDelayTics = scene8->scene.textCharDelayCounter = 4;
-	scene8->scene.preTextDelay = TICRATE;
-	scene8->scene.postTextDelay = 2*TICRATE;
 	scene8->scene.textBox.x = 16;
 	scene8->scene.textBox.y = 128 + 8;
 	scene8->scene.textBox.width = 320 - (scene8->scene.textBox.x * 2);
@@ -3705,8 +3678,6 @@ void BuildScenes()
 	scene9->scene.picLump = W_GetNumForName("SPRINGBG");
 	scene9->scene.text = intro9text;
 	scene9->scene.textCharDelayTics = scene9->scene.textCharDelayCounter = 4;
-	scene9->scene.preTextDelay = TICRATE;
-	scene9->scene.postTextDelay = 2*TICRATE;
 	scene9->scene.textBox.x = 12;
 	scene9->scene.textBox.y = 128 + 8;
 	scene9->scene.textBox.width = 320 - (scene9->scene.textBox.x * 2);
@@ -3749,8 +3720,6 @@ void BuildScenes()
 	scene10->scene.picLump = W_GetNumForName("RUNBG");
 	scene10->scene.text = intro10text;
 	scene10->scene.textCharDelayTics = scene10->scene.textCharDelayCounter = 4;
-	scene10->scene.preTextDelay = TICRATE;
-	scene10->scene.postTextDelay = 2*TICRATE;
 	scene10->scene.textBox.x = 16;
 	scene10->scene.textBox.y = 128 + 8;
 	scene10->scene.textBox.width = 320 - (scene10->scene.textBox.x * 2);
@@ -3765,8 +3734,6 @@ void BuildScenes()
 	scene11->scene.picLump = W_GetNumForName("EGGMOUNT");
 	scene11->scene.text = intro11text;
 	scene11->scene.textCharDelayTics = scene11->scene.textCharDelayCounter = 4;
-	scene11->scene.preTextDelay = TICRATE;
-	scene11->scene.postTextDelay = 2*TICRATE;
 	scene11->scene.textBox.x = 16;
 	scene11->scene.textBox.y = 128 + 8;
 	scene11->scene.textBox.width = 320 - (scene11->scene.textBox.x * 2);
@@ -3781,8 +3748,6 @@ void BuildScenes()
 	scene12->scene.picLump = W_GetNumForName("POINT");
 	scene12->scene.text = intro12text;
 	scene12->scene.textCharDelayTics = scene12->scene.textCharDelayCounter = 4;
-	scene12->scene.preTextDelay = TICRATE;
-	scene12->scene.postTextDelay = 2*TICRATE;
 	scene12->scene.textBox.x = 204;
 	scene12->scene.textBox.y = 32;
 	scene12->scene.textBox.width = 320 - scene12->scene.textBox.x - 32;
@@ -3797,8 +3762,6 @@ void BuildScenes()
 	scene13->scene.picLump = W_GetNumForName("EJBG");
 	scene13->scene.text = intro13text;
 	scene13->scene.textCharDelayTics = scene13->scene.textCharDelayCounter = 4;
-	scene13->scene.preTextDelay = TICRATE;
-	scene13->scene.postTextDelay = 2*TICRATE;
 	scene13->scene.textBox.x = 16;
 	scene13->scene.textBox.y = 168;
 	scene13->scene.textBox.width = 320 - (scene13->scene.textBox.x * 2);
@@ -3829,8 +3792,6 @@ void BuildScenes()
 	scene14->scene.picLump = W_GetNumForName("SADTAILS");
 	scene14->scene.text = intro14text;
 	scene14->scene.textCharDelayTics = scene14->scene.textCharDelayCounter = 4;
-	scene14->scene.preTextDelay = TICRATE;
-	scene14->scene.postTextDelay = 2*TICRATE;
 	scene14->scene.textBox.x = 176 + 8;
 	scene14->scene.textBox.y = 32;
 	scene14->scene.textBox.width = 320 - 176 - 32;
@@ -3845,8 +3806,6 @@ void BuildScenes()
 	scene15->scene.picLump = W_GetNumForName("STALK");
 	scene15->scene.text = intro15text;
 	scene15->scene.textCharDelayTics = scene15->scene.textCharDelayCounter = 4;
-	scene15->scene.preTextDelay = TICRATE;
-	scene15->scene.postTextDelay = 2*TICRATE;
 	scene15->scene.textBox.x = 218 + 8;
 	scene15->scene.textBox.y = 24;
 	scene15->scene.textBox.width = 320 - 218 - 16;
@@ -3861,8 +3820,6 @@ void BuildScenes()
 	scene16->scene.picLump = W_GetNumForName("MOBG");
 	scene16->scene.text = intro16text;
 	scene16->scene.textCharDelayTics = scene16->scene.textCharDelayCounter = 4;
-	scene16->scene.preTextDelay = TICRATE;
-	scene16->scene.postTextDelay = 2*TICRATE;
 	scene16->scene.textBox.x = 16;
 	scene16->scene.textBox.y = 128 + 8;
 	scene16->scene.textBox.width = 320 - 32 - 32;
