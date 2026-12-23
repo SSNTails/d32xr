@@ -1223,7 +1223,8 @@ void DRAW_Compatibility (void)
 		"use one of these alternatives:"
 	};
 
-	const char *emulators[2] = {
+	const char *emulators[3] = {
+		"* BlastEm 1.0.2",
 		"* Jgenesis 0.14.0",
 		"* PicoDrive 2.06",
 	};
@@ -1264,7 +1265,7 @@ void DRAW_Compatibility (void)
 		for (int i=0; i < 3; i++) {
 			V_DrawStringCenter(&menuFont, 160, 56+(i*12), incompatible[i]);
 		}
-		for (int i=0; i < 2; i++) {
+		for (int i=0; i < 3; i++) {
 			V_DrawStringLeft(&menuFont, 100, 104+(i*12), emulators[i]);
 		}
 

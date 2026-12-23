@@ -596,10 +596,11 @@ void O_DrawHelp (VINT yPos)
 	V_DrawStringRight(&menuFont, 160-8, yPos + (12*3), "MOVE CAMERA ");
 	V_DrawStringLeft(&menuFont, 160, yPos + (12*3), "= X and Z");
 
-	V_DrawStringCenterWithColormap(&menuFont, 160, yPos + (12*5), "OPTIMIZED FOR NTSC SYSTEMS AND", YELLOWTEXTCOLORMAP);
-	V_DrawStringCenterWithColormap(&menuFont, 160, yPos + (12*5) + 8, "PICODRIVE 2.06 & JGENESIS 0.14", YELLOWTEXTCOLORMAP);
+	V_DrawStringCenterWithColormap(&menuFont, 160, yPos + (12*5), "OPTIMIZED FOR NTSC SYSTEMS,", YELLOWTEXTCOLORMAP);
+	V_DrawStringCenterWithColormap(&menuFont, 160, yPos + (12*5) + 8, "BLASTEM 1.0.2, JGENESIS 0.14.0,", YELLOWTEXTCOLORMAP);
+	V_DrawStringCenterWithColormap(&menuFont, 160, yPos + (12*5) + 16, "AND PICODRIVE 2.06", YELLOWTEXTCOLORMAP);
 
-	V_DrawStringCenter(&menuFont, 160, yPos + 80, "ssntails.srb2.org/srb32x");
+	V_DrawStringCenter(&menuFont, 160, yPos + 88, "ssntails.srb2.org/srb32x");
 }
 
 void O_Drawer (void)
