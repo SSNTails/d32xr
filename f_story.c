@@ -1297,31 +1297,16 @@ void Scene_7_Init(scene_7_t *scene)
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
 
 	scene->sleepCounter = 0;
+	scene->blendDrawCount = -1;
 }
 
 void Scene_7_Tick(scene_7_t *scene)
 {
-	if (currentPhase == 0)
-	{
-		if (phaseFrameCount >= 6 * 60)
-		{
-			NextPhase();
-			Z_Free(scene->scene.background);
-			scene->scene.background = W_CacheLumpName("SLEEP1D", PU_LEVEL);
+	if (currentPhase == 1) {
+		scene->blendDrawCount++;
+		if (scene->blendDrawCount == 3) {
+			scene->blendDrawCount = 0;
 		}
-	}
-	else if (currentPhase == 1) // Fade to dark
-	{
-		if (scene->blendDrawCount > 8)
-			NextPhase();
-	}
-	else if (currentPhase == 2) // Surprised
-	{
-		if ((sceneFrameCount & 31) == 0)
-			scene->sleepCounter++;
-
-		if (scene->sleepCounter >= 3)
-			NextPhase();
 	}
 }
 
@@ -1344,14 +1329,25 @@ void Scene_7_Draw(scene_7_t *scene)
 	}
 	else if (currentPhase == 1) // Fade to dark.. we can just keep redrawing!
 	{
-		DrawJagobj_15bppBlendNomask(
-			scene->scene.background,
-			scene->scene.backgroundX,
-			scene->scene.backgroundY,
-			1,
-			I_FrameBuffer());
-
-		scene->blendDrawCount++;
+		if (phaseFrameCount < 9) {
+			if (scene->blendDrawCount == 0) {
+				DarkenJagobj_15bpp(scene->scene.background);
+			}
+			else {
+				DrawJagobj3_15bpp(
+						scene->scene.background,
+						scene->scene.backgroundX,
+						scene->scene.backgroundY,
+						0,
+						0,
+						scene->scene.background->width,
+						scene->scene.background->height,
+						320,
+						false,
+						I_FrameBuffer()
+					);
+			}
+		}
 	}
 	else if (currentPhase == 2) // Surprised
 	{

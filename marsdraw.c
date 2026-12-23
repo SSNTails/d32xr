@@ -1255,6 +1255,22 @@ static inline uint16_t Blend15bppComponent(uint16_t source, uint16_t dest,
 	return (source + ((dest << blend_shift) - dest)) >> blend_shift;
 }
 
+void DarkenJagobj_15bpp(jagobj_t* jo) {
+	int pixelCount = jo->width * jo->height;
+	pixel_t *dest = jo->data;
+
+	while (pixelCount--) {
+		uint16_t pixel = *dest;
+
+		uint16_t red = ((pixel & 0x1F) + ((pixel >> 1) & 0xF)) >> 1;
+		uint16_t green = (((pixel & 0x3E0) + ((pixel >> 1) & 0x1F0)) >> 1) & 0x3E0;
+		uint16_t blue = (((pixel & 0x7C00) + ((pixel >> 1) & 0x3E00)) >> 1) & 0x7C00;
+
+		*dest = 0x8000 | blue | green | red;
+		dest++;
+	}
+}
+
 void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
 	unsigned blend_shift, pixel_t *fb)
 {
@@ -1299,14 +1315,14 @@ void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
 		for (int col = 0; col < draw_width; col++) {
 			uint16_t source_pixel = source[col];
 			uint16_t dest_pixel = dest[col];
-			uint16_t red = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+			uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
 				(dest_pixel >> 10) & 0x1F, blend_shift);
 			uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
 				(dest_pixel >> 5) & 0x1F, blend_shift);
-			uint16_t blue = Blend15bppComponent(source_pixel & 0x1F,
+			uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
 				dest_pixel & 0x1F, blend_shift);
-			dest[col] = (source_pixel & 0x8000) | (red << 10) |
-				(green << 5) | blue;
+			dest[col] = (source_pixel & 0x8000) | (blue << 10) |
+				(green << 5) | red;
 		}
 		source += width;
 		dest += 320;
@@ -1401,14 +1417,14 @@ static void DrawScaledJagobj_15bppBlendClipped(jagobj_t* jo, int x, int y,
 			uint16_t source_pixel = *source2;
 			if (!masked || (source_pixel & 0x8000)) {
 				uint16_t dest_pixel = *dest2;
-				uint16_t red = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+				uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
 					(dest_pixel >> 10) & 0x1F, blend_shift);
 				uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
 					(dest_pixel >> 5) & 0x1F, blend_shift);
-				uint16_t blue = Blend15bppComponent(source_pixel & 0x1F,
+				uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
 					dest_pixel & 0x1F, blend_shift);
-				*dest2 = (source_pixel & 0x8000) | (red << 10) |
-					(green << 5) | blue;
+				*dest2 = (source_pixel & 0x8000) | (blue << 10) |
+					(green << 5) | red;
 			}
 			dest2++;
 
@@ -1457,42 +1473,32 @@ void DrawScaledJagobj_15bppBlendWithOriginAndClipRect(jagobj_t* jo,
 		blend_shift, masked, clip_x, clip_y, clip_width, clip_height, fb);
 }
 
-//#define ROTATION_DEBUG
+
 void DrawRotatedJagobj_15bpp(jagobj_t* jo, int dest_x, int dest_y, angle_t angle_deg,
 							boolean center_origin, boolean masked, pixel_t *fb) {
 	int width = jo->width;
 	int height = jo->height;
 
-#ifdef ROTATION_DEBUG
-	width = 24;
-	height = 32;
-#endif
-
 	pixel_t *src = (pixel_t *)jo->data;
 
     fixed_t sin_a;
     fixed_t cos_a;
-    //fixed_t tan_a;
 
 	if (angle_deg > (ANG270>>19)) {
 		cos_a = finecosine((angle_t)(ANG180>>18)-angle_deg);
 		sin_a = finesine((angle_t)(ANG180>>18)-angle_deg);
-		//tan_a = finetangent((angle_t)(ANG180>>18)-angle_deg);
 	}
 	else if (angle_deg > (ANG180>>19)) {
 		sin_a = finecosine((angle_t)(ANG270>>19)-angle_deg);
 		cos_a = finesine((angle_t)(ANG270>>19)-angle_deg);
-		//tan_a = finetangent(angle_deg-(angle_t)(ANG180>>19));
 	}
 	else if (angle_deg > (ANG90>>19)) {
 		cos_a = finecosine((angle_t)(ANG180>>19)-angle_deg);
 		sin_a = finesine((angle_t)(ANG180>>19)-angle_deg);
-		//tan_a = finetangent(angle_deg);
 	}
 	else {
 		cos_a = finecosine(angle_deg);
 		sin_a = finesine(angle_deg);
-		//tan_a = (65536 - finetangent(angle_deg)) + 65536;
 	}
 
     const fixed_t x_center = (fixed_t)(width << 15);
@@ -1536,50 +1542,13 @@ void DrawRotatedJagobj_15bpp(jagobj_t* jo, int dest_x, int dest_y, angle_t angle
 		}
 	}
 
-#ifdef ROTATION_DEBUG
-	int *dram_debug = (int*)(I_FrameBuffer() + ((0x20000 - 512 - 4096) >> 1)); // Last 4KB of DRAM
-
-	int first = 1;
-
-	dram_debug[0x00] = width;
-	dram_debug[0x01] = height;
-	dram_debug[0x02] = angle_deg;
-
-	dram_debug[0x04] = sin_a;
-	dram_debug[0x05] = cos_a;
-	//dram_debug[0x06] = tan_a;
-
-	dram_debug[0x08] = x_center;
-	dram_debug[0x09] = y_center;
-
-	dram_debug[0x0C] = adj_w;
-	dram_debug[0x0D] = opp_w;
-	dram_debug[0x0E] = adj_h;
-	dram_debug[0x0F] = opp_h;
-
-	dram_debug[0x10] = canvas_width;
-	dram_debug[0x11] = canvas_height;
-
-	dram_debug[0x14] = canvas_x_center;
-	dram_debug[0x15] = canvas_y_center;
-
-	dram_debug[0x18] = opening_width;
-	dram_debug[0x19] = opening_height;
-
-	dram_debug[0x1C] = vertical_breakpoint;
-#endif
-
-	//const fixed_t tan_a_recip = FixedDiv(FRACUNIT, tan_a);
     for (int y = 0; y < (canvas_height>>16); y++) {
 		int start_x;
-		//int start_y;
 		if ((y<<16) >= vertical_breakpoint) {
 			start_x = (FixedMul(((y<<16) - vertical_breakpoint), sin_a) + (FRACUNIT>>1)) >> 16;
-			//start_y = (FixedMul(((y<<16) - vertical_breakpoint), tan_a) + (FRACUNIT>>1)) >> 16;
 		}
 		else {
 			start_x = (FixedMul((vertical_breakpoint - (y<<16)), cos_a) + (FRACUNIT>>1)) >> 16;
-			//start_y = (FixedMul((vertical_breakpoint - (y<<16)), tan_a_recip) + (FRACUNIT>>1)) >> 16;
 		}
 
 		// When walking one coordinate, it affects the other coordinate. Calculate this bias here.
@@ -1590,93 +1559,39 @@ void DrawRotatedJagobj_15bpp(jagobj_t* jo, int dest_x, int dest_y, angle_t angle
             fixed_t src_x = FixedMul(((x<<16) - canvas_x_center), cos_a) - src_x_bias; // + 0.5;
             fixed_t src_y = FixedMul(((x<<16) - canvas_x_center), sin_a) + src_y_bias; // 0+0.5; 90; 180+0.5; 270
 
-#ifdef ROTATION_DEBUG
-			if (first) {
-				first = 0;
-				dram_debug[0x20] = start_x;
-				//dram_debug[0x21] = start_y;
-				dram_debug[0x24] = src_x_bias;
-				dram_debug[0x25] = src_y_bias;
-				dram_debug[0x26] = src_x;
-				dram_debug[0x27] = src_y;
-				dram_debug[0x28] = x;
-				dram_debug[0x29] = y;
-
-				dram_debug[0x40] = x;
-				dram_debug[0x41] = canvas_x_center;
-				dram_debug[0x42] = cos_a;
-				dram_debug[0x43] = src_x_bias;
-
-				dram_debug[0x44] = (x << 16);
-				dram_debug[0x45] = (x << 16) - canvas_x_center;
-				dram_debug[0x46] = FixedMul(((x<<16) - canvas_x_center), cos_a);
-				dram_debug[0x47] = FixedMul(((x<<16) - canvas_x_center), cos_a) - src_x_bias;
-
-				dram_debug[0x50] = x;
-				dram_debug[0x51] = canvas_x_center;
-				dram_debug[0x52] = sin_a;
-				dram_debug[0x53] = src_y_bias;
-
-				dram_debug[0x54] = (x << 16);
-				dram_debug[0x55] = (x << 16) - canvas_x_center;
-				dram_debug[0x56] = FixedMul(((x<<16) - canvas_x_center), sin_a);
-				dram_debug[0x57] = FixedMul(((x<<16) - canvas_x_center), sin_a) + src_y_bias;
-			}
-#endif
-
             int ix = (int)(src_x >> 16);
             int iy = (int)(src_y >> 16);
 
-			if (ix < 0) {	//TODO: TESTING! REMOVE ME!
-#ifdef ROTATION_DEBUG
-				fb[((y + dest_y) * 320) + (x + dest_x)] = 0x801F; // fill with red
-#endif
-			}
-            else if (ix >= 0 && ix < width && iy >= 0 && iy < height) {
+			if (ix >= 0 && ix < width && iy >= 0 && iy < height) {
 				if (angle_deg > (ANG270>>19)) {
 					int source_pixel = src[((height-1)-iy) * width + ix];
-					//int source_pixel = 0x83E0;
 					if (!masked || (source_pixel & 0x8000)) {
 						fb[(((int)((canvas_height>>16)-y) + dest_y) * 320) + (x + dest_x)] = source_pixel;
 					}
 				}
 				else if (angle_deg > (ANG180>>19)) {
 					int source_pixel = src[((height-1)-iy) * width + ((width-1)-ix)];
-					//int source_pixel = 0x83E0;
 					if (!masked || (source_pixel & 0x8000)) {
 						fb[((y + dest_y) * 320) + (x + dest_x)] = source_pixel;
 					}
 				}
 				else if (angle_deg > (ANG90>>19)) {
 					int source_pixel = src[iy * width + ((width-1)-ix)];
-					//int source_pixel = 0x83E0;
 					if (!masked || (source_pixel & 0x8000)) {
 						fb[(((int)((canvas_height>>16)-y) + dest_y) * 320) + (x + dest_x)] = source_pixel;
 					}
 				}
 				else {
 					int source_pixel = src[iy * width + ix];
-					//int source_pixel = 0x83E0;
 					if (!masked || (source_pixel & 0x8000)) {
 						fb[((y + dest_y) * 320) + (x + dest_x)] = source_pixel;
 					}
 				}
             }
-#ifdef ROTATION_DEBUG
-            else {	//TODO: TESTING! REMOVE ME!
-                fb[((y + dest_y) * 320) + (x + dest_x)] = 0xFFFF; // fill with white
-			}
-#endif
-
-#ifdef ROTATION_DEBUG
-			//x--; //TODO: TESTING! REMOVE ME!
-#endif
         }
-#ifdef ROTATION_DEBUG
-		//y--; //TODO: TESTING! REMOVE ME!
-#endif
     }
 }
+
 
 void DrawMaskedGraphicLumpWithColormap(int lumpnum, int x, int y, int colormap)
 {
