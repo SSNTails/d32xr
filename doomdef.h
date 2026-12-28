@@ -1468,8 +1468,8 @@ void DrawScaledJagobj_15bppWithOrigin(jagobj_t* jo, int x, int y,
 	boolean masked, pixel_t *fb);
 void DarkenJagobj_15bpp(jagobj_t* jo);
 /* blend_shift sets the source weight to 1 / 2^blend_shift */
-void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
-	unsigned blend_shift, pixel_t *fb) ATTR_DATA_CACHE_ALIGN;
+void DrawJagobj_15bppBlend(jagobj_t* jo, int x, int y,
+	unsigned blend_shift, boolean masked, pixel_t *fb) ATTR_DATA_CACHE_ALIGN;
 void DrawScaledJagobj_15bppBlend (jagobj_t* jo, int x, int y,
 	fixed_t ratio_w, fixed_t ratio_h, unsigned blend_shift,
 	boolean masked, pixel_t *fb) ATTR_DATA_CACHE_ALIGN;

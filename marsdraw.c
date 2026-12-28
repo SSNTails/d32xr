@@ -1271,8 +1271,8 @@ void DarkenJagobj_15bpp(jagobj_t* jo) {
 	}
 }
 
-void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
-	unsigned blend_shift, pixel_t *fb)
+void DrawJagobj_15bppBlend(jagobj_t* jo, int x, int y,
+	unsigned blend_shift, boolean masked, pixel_t *fb)
 {
 	int width, height;
 	int srcx = 0, srcy = 0;
@@ -1311,21 +1311,46 @@ void DrawJagobj_15bppBlendNomask(jagobj_t* jo, int x, int y,
 	dest = (uint16_t*)((byte*)fb + (y * (320 << 1)) + (x << 1));
 	source = (uint16_t*)(jo->data + ((srcy * width + srcx) << 1));
 
-	for (int row = 0; row < draw_height; row++) {
-		for (int col = 0; col < draw_width; col++) {
-			uint16_t source_pixel = source[col];
-			uint16_t dest_pixel = dest[col];
-			uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
-				(dest_pixel >> 10) & 0x1F, blend_shift);
-			uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
-				(dest_pixel >> 5) & 0x1F, blend_shift);
-			uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
-				dest_pixel & 0x1F, blend_shift);
-			dest[col] = (source_pixel & 0x8000) | (blue << 10) |
-				(green << 5) | red;
+	if (masked) {
+		for (int row = 0; row < draw_height; row++) {
+			for (int col = 0; col < draw_width; col++) {
+				// Don't draw pixels not marked high-priority.
+				if (!(source[col] & 0x8000)) {
+					continue;
+				}
+
+				uint16_t source_pixel = source[col];
+				uint16_t dest_pixel = dest[col];
+				uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+					(dest_pixel >> 10) & 0x1F, blend_shift);
+				uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
+					(dest_pixel >> 5) & 0x1F, blend_shift);
+				uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
+					dest_pixel & 0x1F, blend_shift);
+				dest[col] = (source_pixel & 0x8000) | (blue << 10) |
+					(green << 5) | red;
+			}
+			source += width;
+			dest += 320;
 		}
-		source += width;
-		dest += 320;
+	}
+	else {
+		for (int row = 0; row < draw_height; row++) {
+			for (int col = 0; col < draw_width; col++) {
+				uint16_t source_pixel = source[col];
+				uint16_t dest_pixel = dest[col];
+				uint16_t blue = Blend15bppComponent((source_pixel >> 10) & 0x1F,
+					(dest_pixel >> 10) & 0x1F, blend_shift);
+				uint16_t green = Blend15bppComponent((source_pixel >> 5) & 0x1F,
+					(dest_pixel >> 5) & 0x1F, blend_shift);
+				uint16_t red = Blend15bppComponent(source_pixel & 0x1F,
+					dest_pixel & 0x1F, blend_shift);
+				dest[col] = (source_pixel & 0x8000) | (blue << 10) |
+					(green << 5) | red;
+			}
+			source += width;
+			dest += 320;
+		}
 	}
 }
 

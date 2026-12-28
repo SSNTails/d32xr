@@ -120,6 +120,8 @@ typedef struct
 typedef struct
 {
 	storyscene_t scene;
+	jagobj_t *sleepDark;
+	VINT picSleepDark;
 	jagobj_t *sleep[3]; // SLEEP2, SLEEP3, SLEEP4
 	int sleepCounter; // For eye animation
 	int blendDrawCount;
@@ -1291,7 +1293,8 @@ void Scene_6_Stop(scene_6_t *scene)
 
 void Scene_7_Init(scene_7_t *scene)
 {
-	scene->sleep[0] = W_CacheLumpName("SLEEP2", PU_LEVEL);
+	scene->sleepDark = W_CacheLumpNum(scene->picSleepDark, PU_LEVEL);
+	scene->sleep[0] = W_CacheLumpName("SLEEP2M", PU_LEVEL);
 	scene->sleep[1] = W_CacheLumpName("SLEEP3", PU_LEVEL);
 	scene->sleep[2] = W_CacheLumpName("SLEEP4", PU_LEVEL);
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
@@ -1332,6 +1335,33 @@ void Scene_7_Draw(scene_7_t *scene)
 		if (phaseFrameCount < 9) {
 			if (scene->blendDrawCount == 0) {
 				DarkenJagobj_15bpp(scene->scene.background);
+
+				if (phaseFrameCount < 6) {
+					// Dampen the shine on Sonic's head.
+					DrawJagobj_15bppBlend(
+						scene->sleepDark,
+						111,
+						7,
+						2,
+						true,
+						scene->scene.background
+					);
+				}
+				else {
+					// Remove the shine from Sonic's head entirely.
+					DrawJagobj3_15bpp(
+						scene->sleepDark,
+						111,
+						7,
+						0,
+						0,
+						scene->sleepDark->width,
+						scene->sleepDark->height,
+						320,
+						true,
+						scene->scene.background
+					);
+				}
 			}
 			else {
 				DrawJagobj3_15bpp(
@@ -1354,8 +1384,8 @@ void Scene_7_Draw(scene_7_t *scene)
 		VINT x, y;
 		if (scene->sleepCounter == 0)
 		{
-			x = 126;
-			y = 4;
+			x = 127;
+			y = 5;
 		}
 		else if (scene->sleepCounter == 1)
 		{
@@ -1371,7 +1401,7 @@ void Scene_7_Draw(scene_7_t *scene)
 		jagobj_t *gfx = scene->sleep[scene->sleepCounter];
 		DrawJagobj3_15bpp(gfx, x, y, 0, 0,
 			gfx->width, gfx->height,
-			320, false, I_FrameBuffer());
+			320, true, I_FrameBuffer());
 	}
 }
 
@@ -1381,6 +1411,7 @@ void Scene_7_Stop(scene_7_t *scene)
 	Z_Free(scene->sleep[2]);
 	Z_Free(scene->sleep[1]);
 	Z_Free(scene->sleep[0]);
+	Z_Free(scene->sleepDark);
 	Z_Free(scene->scene.background);
 }
 
@@ -2655,11 +2686,12 @@ void Scene_13_Draw(scene_13_t *scene)
 			I_FrameBuffer()
 		);
 
-		DrawJagobj_15bppBlendNomask(
+		DrawJagobj_15bppBlend(
 			scene->steam,
 			steamPos.x,
 			steamPos.y,
 			steamShift,
+			false,
 			I_FrameBuffer()
 		);
 	}
@@ -3643,7 +3675,8 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene6;
 
 	scene_7_t *scene7 = Z_Calloc(sizeof(*scene7), PU_STATIC);
-	scene7->scene.picLump = W_GetNumForName("SLEEP1");
+	scene7->scene.picLump = W_GetNumForName("SLEEP");
+	scene7->picSleepDark = W_GetNumForName("SLEEP1M");
 	scene7->scene.text = intro7text;
 	scene7->scene.textCharDelayTics = scene7->scene.textCharDelayCounter = 4;
 	scene7->scene.textBox.x = 16;
