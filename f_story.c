@@ -122,9 +122,7 @@ typedef struct
 	storyscene_t scene;
 	jagobj_t *sleepDark;
 	VINT picSleepDark;
-	jagobj_t *sleep[3]; // SLEEP2, SLEEP3, SLEEP4
-	int sleepCounter; // For eye animation
-	int blendDrawCount;
+	jagobj_t *sleep[3];		// SLEEP2M, SLEEP3M, SLEEP4M
 } scene_7_t;
 
 typedef struct
@@ -648,6 +646,7 @@ void Scene_2_Init(scene_2_t *scene)
 
 void Scene_2_Tick(scene_2_t *scene)
 {
+	// Nothing to do.
 }
 
 void Scene_2_Draw(scene_2_t *scene)
@@ -685,6 +684,7 @@ void Scene_3_Init(scene_3_t *scene)
 
 void Scene_3_Tick(scene_3_t *scene)
 {
+	// Nothing to do.
 }
 
 void Scene_3_Draw(scene_3_t *scene)
@@ -725,6 +725,7 @@ void Scene_4_Init(scene_4_t *scene)
 
 void Scene_4_Tick(scene_4_t *scene)
 {
+	// Nothing to do.
 }
 
 void Scene_4_Draw(scene_4_t *scene)
@@ -1295,22 +1296,14 @@ void Scene_7_Init(scene_7_t *scene)
 {
 	scene->sleepDark = W_CacheLumpNum(scene->picSleepDark, PU_LEVEL);
 	scene->sleep[0] = W_CacheLumpName("SLEEP2M", PU_LEVEL);
-	scene->sleep[1] = W_CacheLumpName("SLEEP3", PU_LEVEL);
-	scene->sleep[2] = W_CacheLumpName("SLEEP4", PU_LEVEL);
+	scene->sleep[1] = W_CacheLumpName("SLEEP3M", PU_LEVEL);
+	scene->sleep[2] = W_CacheLumpName("SLEEP4M", PU_LEVEL);
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
-
-	scene->sleepCounter = 0;
-	scene->blendDrawCount = -1;
 }
 
 void Scene_7_Tick(scene_7_t *scene)
 {
-	if (currentPhase == 1) {
-		scene->blendDrawCount++;
-		if (scene->blendDrawCount == 3) {
-			scene->blendDrawCount = 0;
-		}
-	}
+	// Nothing to do.
 }
 
 void Scene_7_Draw(scene_7_t *scene)
@@ -1330,14 +1323,14 @@ void Scene_7_Draw(scene_7_t *scene)
 				I_FrameBuffer()
 			);
 	}
-	else if (currentPhase == 1) // Fade to dark.. we can just keep redrawing!
+	else if (currentPhase == 1) // Darken the scene.
 	{
 		if (phaseFrameCount < 9) {
-			if (scene->blendDrawCount == 0) {
+			if (phaseFrameCount % 3 == 0) {
 				DarkenJagobj_15bpp(scene->scene.background);
 
 				if (phaseFrameCount < 6) {
-					// Dampen the shine on Sonic's head.
+					// Alter the background image to dampen the shine on Sonic's head.
 					DrawJagobj_15bppBlend(
 						scene->sleepDark,
 						111,
@@ -1348,7 +1341,7 @@ void Scene_7_Draw(scene_7_t *scene)
 					);
 				}
 				else {
-					// Remove the shine from Sonic's head entirely.
+					// Alter the background image to remove the shine from Sonic's head entirely.
 					DrawJagobj3_15bpp(
 						scene->sleepDark,
 						111,
@@ -1364,6 +1357,7 @@ void Scene_7_Draw(scene_7_t *scene)
 				}
 			}
 			else {
+				// Draw the background image to the current frame buffer.
 				DrawJagobj3_15bpp(
 						scene->scene.background,
 						scene->scene.backgroundX,
@@ -1379,29 +1373,24 @@ void Scene_7_Draw(scene_7_t *scene)
 			}
 		}
 	}
-	else if (currentPhase == 2) // Surprised
+	else if (currentPhase == 2)	// Show Sonic's surprised expression.
 	{
-		VINT x, y;
-		if (scene->sleepCounter == 0)
-		{
-			x = 127;
-			y = 5;
-		}
-		else if (scene->sleepCounter == 1)
-		{
-			x = 94;
-			y = 1;
-		}
-		else // 2
-		{
-			x = 94;
-			y = 1;
-		}
+		if (phaseFrameCount < 24 && phaseFrameCount & 6) {
+			VINT x, y;
+			if (phaseFrameCount < 8) {
+				x = 127;
+				y = 5;
+			}
+			else {
+				x = 95;
+				y = 2;
+			}
 
-		jagobj_t *gfx = scene->sleep[scene->sleepCounter];
-		DrawJagobj3_15bpp(gfx, x, y, 0, 0,
-			gfx->width, gfx->height,
-			320, true, I_FrameBuffer());
+			jagobj_t *gfx = scene->sleep[phaseFrameCount >> 3];
+			DrawJagobj3_15bpp(gfx, x, y, 0, 0,
+				gfx->width, gfx->height,
+				320, true, I_FrameBuffer());
+		}
 	}
 }
 
@@ -2442,6 +2431,7 @@ void Scene_11_Init(scene_11_t *scene)
 
 void Scene_11_Tick(scene_11_t *scene)
 {
+	// Nothing to do.
 }
 
 void Scene_11_Draw(scene_11_t *scene)
@@ -2565,6 +2555,7 @@ void Scene_13_Init(scene_13_t *scene)
 
 void Scene_13_Tick(scene_13_t *scene)
 {
+	// Nothing to do.
 }
 
 void Scene_13_Draw(scene_13_t *scene)
