@@ -750,7 +750,6 @@ typedef struct
 
 	fixed_t			scalestep;		/* polar angle to start at phase1, then scalestep after phase2 */
 	fixed_t	scalefrac;
-	fixed_t	scale2;
 
 	uint16_t	actionbits;
 	uint16_t	floor_offs;

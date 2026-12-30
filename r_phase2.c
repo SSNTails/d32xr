@@ -54,7 +54,7 @@ fixed_t R_PointToDist2(fixed_t dx, fixed_t dy)
 static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
 {
     seg_t       *seg = wc->seg;
-    fixed_t      scalefrac, scale2;
+    fixed_t      scalefrac;
     fixed_t      invdist;
     angle_t      baseangle;
     fixed_t      vsin, vcos;
@@ -68,9 +68,6 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
         angle_t      normalangle;
         fixed_t      rw_offset, dx, dy;
         fixed_t      x1, y1, x2, y2;
-
-
-
 
         // calculate rw_distance for scale calculation
         x1 = vertexes[seg->v1].x << FRACBITS;
@@ -108,8 +105,6 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
         }
 
         baseangle = vd.viewangle + ANG90 - normalangle;
-
-
 
         prev->seg = seg;
         prev->baseangle = baseangle;
@@ -206,11 +201,9 @@ static void R_WallLatePrep(viswall_t* wc, wallprev_t *prev)
         scalestep = -IDiv(FixedMul(invdist, vcos), centerX);
 #endif
     scalefrac = FixedMul(invdist, vsin) + (wc->start - centerX) * scalestep;
-    scale2 = scalefrac + (wc->stop - wc->start) * scalestep;
 
     wc->scalefrac = scalefrac;
     wc->scalestep = scalestep;
-    wc->scale2 = scale2;
 }
 
 //

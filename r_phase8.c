@@ -576,6 +576,8 @@ static boolean R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int
 
    do
    {
+      fixed_t scale2;
+
       ds = vd.viswalls + *walls++;
       if(ds->start > x2 || ds->stop < x1)                          // does not intersect
          continue;
@@ -585,8 +587,10 @@ static boolean R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int
       if (r1 > r2)
          continue;
 
-      if((ds->scalefrac < scalefrac && ds->scale2 < scalefrac) ||
-         ((ds->scalefrac <= scalefrac || ds->scale2 <= scalefrac) && R_SegBehindPoint(ds, vis->gx, vis->gy))) {
+      scale2 = ds->scalefrac + (ds->stop - ds->start) * ds->scalestep;
+
+      if((ds->scalefrac < scalefrac && scale2 < scalefrac) ||
+         ((ds->scalefrac <= scalefrac || scale2 <= scalefrac) && R_SegBehindPoint(ds, vis->gx, vis->gy))) {
 
          if (ds->actionbits & (AC_MIDTEXTURE | AC_FOFSIDE))
             R_DrawBothMaskedSegRange(ds, r1, r2);
