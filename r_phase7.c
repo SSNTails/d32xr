@@ -103,7 +103,7 @@ static unsigned R_SpinSpanLength(fixed_t frac, fixed_t step, uint32_t period, un
     if (step > 0)
     {
         distance = period - remainder;
-        if ((uint64_t)speed * remaining < distance)
+        if (speed * remaining < distance)
             return remaining;
         ratio = FixedDiv((fixed_t)distance, (fixed_t)speed);
         length = ((uint32_t)ratio + FRACUNIT - 1) >> FRACBITS;
@@ -111,7 +111,7 @@ static unsigned R_SpinSpanLength(fixed_t frac, fixed_t step, uint32_t period, un
     else
     {
         distance = remainder;
-        if (remaining > 1 && (uint64_t)speed * (remaining - 1) <= distance)
+        if (remaining > 1 && speed * (remaining - 1) <= distance)
             return remaining;
         ratio = FixedDiv((fixed_t)distance, (fixed_t)speed);
         length = (uint32_t)ratio >> FRACBITS;
@@ -135,9 +135,9 @@ static void R_DrawSpinningSpan(int y, int x, int x2, int light,
     localplane_t* lpl, inpixel_t* source, int mipsizeX, int mipsizeY, unsigned miplevel)
 {
 #ifdef FLATDRAW2X
-    const uint32_t mapPeriod = 128u << FRACBITS;
+    const uint32_t mapPeriod = 128 << FRACBITS;
 #else
-    const uint32_t mapPeriod = 256u << FRACBITS;
+    const uint32_t mapPeriod = 256 << FRACBITS;
 #endif
     const fixed_t mapCenter = (fixed_t)(mapPeriod >> 1);
     int remaining = x2 - x + 1;
