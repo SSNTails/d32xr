@@ -664,7 +664,7 @@ startnew:
 			continue;			/* skip intermission */
 		}
 
-		if (tokens && emeralds < 63)//127) // Got a token, and missing at least one emerald // TODO: Restore this for all 7 stages
+		if (tokens && emeralds < 127) // Got a token, and missing at least one emerald
 		{
 			if (gamemapinfo.mapNumber < SSTAGE_START || gamemapinfo.mapNumber > SSTAGE_END)
 				returnspecstagemapl = gamemapinfo.next; // Save the 'next' regular stage to go to
@@ -692,12 +692,7 @@ startnew:
 		}
 
 		if (nextmapl == 0) {
-			if (gamemapinfo.mapNumber != 10 && emeralds == 63) {
-				nextmapl = G_LumpNumForMapNum(10);	// Go to CEZ1 (secret level)
-			}
-			else {
-				SetCredits();
-			}
+			SetCredits();
 		}
 
 		if (gameaction == ga_backtotitle)

@@ -32,7 +32,7 @@ static VINT curCard = 0;
 
 static VINT trackerCards[7];
 
-static VINT chaosLumps[6];
+static VINT chaosLumps[7];
 
 static void F_DrawBackground(void)
 {
@@ -72,7 +72,10 @@ static boolean F_NextCard()
 
 void F_Start (void)
 {
-	h40_sky = 1;	// Get rid of the three-pixel shift.
+	if (!upscalerOptimized) {
+		h40_sky = 1;	// Get rid of the three-pixel shift.
+	}
+
 	RemoveDistortionFilters();
 	UpdateBuffer();
 	RemoveDistortionFilters();
@@ -92,6 +95,7 @@ void F_Start (void)
 	chaosLumps[3] = W_GetNumForName("CHAOS4");
 	chaosLumps[4] = W_GetNumForName("CHAOS5");
 	chaosLumps[5] = W_GetNumForName("CHAOS6");
+	chaosLumps[6] = W_GetNumForName("CHAOS7");
 
 	S_StartSong(gameinfo.victoryMus, 1, cdtrack_end);
 
@@ -204,7 +208,7 @@ void F_Drawer (void)
 		{
 			uint8_t emerald_bits = emeralds;
 
-			if (emeralds == 63) {
+			if (emeralds == 127) {
 				V_DrawStringCenter(&creditFont, 160, 32, "GOT THEM ALL");
 				unlockcez = true;
 			}
@@ -212,19 +216,19 @@ void F_Drawer (void)
 				V_DrawStringCenter(&creditFont, 160, 32, "TRY AGAIN");
 			}
 
-			for (int i=0; i < 6; i++) {
+			for (int i=0; i < 7; i++) {
 				if (emerald_bits & 1) {
 					// Make the emerald flash.
 					if (cardTimer & 1) {
-						DrawJagobjLumpWithColormap(chaosLumps[i], 68 + (i<<5), 72, 0, 0, HWLIGHT(192));
+						DrawJagobjLumpWithColormap(chaosLumps[i], 52 + (i<<5), 72, 0, 0, HWLIGHT(192));
 					}
 					else {
-						DrawJagobjLump(chaosLumps[i], 68 + (i<<5), 72, 0, 0);
+						DrawJagobjLump(chaosLumps[i], 52 + (i<<5), 72, 0, 0);
 					}
 				}
 				else {
 					// Dim the emerald.
-					DrawJagobjLumpWithColormap(chaosLumps[i], 68 + (i<<5), 72, 0, 0, HWLIGHT(64));
+					DrawJagobjLumpWithColormap(chaosLumps[i], 52 + (i<<5), 72, 0, 0, HWLIGHT(64));
 				}
 				emerald_bits >>= 1;
 			}
