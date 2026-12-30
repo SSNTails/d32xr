@@ -699,7 +699,7 @@ static void P_RecordRotate(player_t *player)
 
 	const fixed_t x = player->mo->x - axisX;
 	const fixed_t y = player->mo->y - axisY;
-	const angle_t spinangle = 1u << 24; // Same per-tic rotation as FLF_SPIN records
+	const angle_t spinangle = 1 << 26; // Same per-tic rotation as FLF_SPIN records
 	const angle_t rotationAngle = -spinangle;
 
 	fixed_t rotatedX = axisX;

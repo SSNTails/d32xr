@@ -563,7 +563,7 @@ static void R_DrawPlanes2(int isFOF)
         lpl.sizeShift = flatpixels[flatnum].sizeShift;
         if (lpl.flags & FLF_SPIN)
         {
-            angle_t spinangle = (angle_t)(leveltime << 24);
+            angle_t spinangle = (angle_t)(leveltime << 26);
             angle = spinangle >> ANGLETOFINESHIFT;
             lpl.spinCos = finecosine(angle);
             lpl.spinSin = finesine(angle);
