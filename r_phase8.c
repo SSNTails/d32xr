@@ -14,7 +14,7 @@ static boolean R_SegBehindPoint(viswall_t *viswall, int dx, int dy) ATTR_DATA_CA
 void R_DrawBothMaskedSegRange(viswall_t *seg, int x, int stopx) ATTR_DATA_CACHE_ALIGN;
 #endif
 void R_DrawVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreenhalf) ATTR_DATA_CACHE_ALIGN;
-void R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreenhalf, int16_t *walls) ATTR_DATA_CACHE_ALIGN;
+static boolean R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreenhalf, int16_t *walls) ATTR_DATA_CACHE_ALIGN;
 static void R_DrawSortedSprites(int *sortedsprites, int sprscreenhalf) ATTR_DATA_CACHE_ALIGN;
 void R_Sprites(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
@@ -525,7 +525,7 @@ static boolean R_SegBehindPoint(viswall_t *viswall, int dx, int dy)
 //
 // Clip a sprite to the openings created by walls
 //
-void R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreenhalf, int16_t *walls)
+static boolean R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreenhalf, int16_t *walls)
 {
    int     x;          // r15
    int     x1;         // FP+5
@@ -564,7 +564,7 @@ void R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
 #endif
 
    if (x1 > x2)
-      return;
+      return true;
 
    {
       unsigned short *p = spropening + x2 + 1;
@@ -642,6 +642,9 @@ void R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
       }
       else
       {
+         if (r1 == x1 && r2 == x2)
+            return false; // solid wall over the whole range: nothing of the sprite can show
+         
          opening += x;
          do {
             --opening;
@@ -685,6 +688,8 @@ void R_ClipVisSprite(vissprite_t *vis, unsigned short *spropening, int sprscreen
       }
    }
    // killough 3/27/98: end special clipping for deep water / fake ceilings
+
+   return true;
 }
 
 static void R_DrawSortedSprites(int* sortedsprites, int sprscreenhalf)
@@ -744,22 +749,22 @@ static void R_DrawSortedSprites(int* sortedsprites, int sprscreenhalf)
          if (lowResMode && sprscreenhalf > 0) {
             sprscreenhalf += 1;
 
-            R_ClipVisSprite(ds, spropening, sprscreenhalf, walls);
-            R_DrawVisSprite(ds, spropening, sprscreenhalf);
+            if (R_ClipVisSprite(ds, spropening, sprscreenhalf, walls))
+               R_DrawVisSprite(ds, spropening, sprscreenhalf);
 
             sprscreenhalf -= 1;
          }
          else
          {
-            R_ClipVisSprite(ds, spropening, sprscreenhalf, walls);
-            R_DrawVisSprite(ds, spropening, sprscreenhalf);
+            if (R_ClipVisSprite(ds, spropening, sprscreenhalf, walls))
+               R_DrawVisSprite(ds, spropening, sprscreenhalf);
          }
       }
       else
 #endif
       {
-         R_ClipVisSprite(ds, spropening, sprscreenhalf, walls);
-         R_DrawVisSprite(ds, spropening, sprscreenhalf);
+         if (R_ClipVisSprite(ds, spropening, sprscreenhalf, walls))
+            R_DrawVisSprite(ds, spropening, sprscreenhalf);
       }
    }
 
