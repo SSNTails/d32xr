@@ -58,6 +58,7 @@ typedef struct storyscene_s
 	VINT backgroundX;
 	VINT backgroundY;
     const char *text;
+	int16_t lastTextPos;
     int16_t textPos; // Position in the string of how far along the text has been printed
     int16_t textCharDelayTics; // Number of tics to wait before incrementing textPos
     int16_t textCharDelayCounter; // Decrement this. When it hits zero, textPos++
@@ -1165,9 +1166,7 @@ void Scene_6_Init(scene_6_t *scene)
 
 void Scene_6_Tick(scene_6_t *scene)
 {
-	int16_t lastTextPos = scene->scene.textPos;
-
-	if (scene->scene.textPos != lastTextPos)
+	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
 		if (scene->scene.text[scene->scene.textPos] == '\xA7')
 		{
@@ -2470,9 +2469,7 @@ void Scene_12_Init(scene_12_t *scene)
 
 void Scene_12_Tick(scene_12_t *scene)
 {
-	int16_t lastTextPos = scene->scene.textPos;
-
-	if (scene->scene.textPos != lastTextPos)
+	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
 		switch(scene->scene.text[scene->scene.textPos])
 		{
@@ -3156,9 +3153,7 @@ void Scene_14_Init(scene_14_t *scene)
 
 void Scene_14_Tick(scene_14_t *scene)
 {
-	int16_t lastTextPos = scene->scene.textPos;
-
-	if (scene->scene.textPos != lastTextPos)
+	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
 		switch(scene->scene.text[scene->scene.textPos])
 		{
@@ -3240,9 +3235,7 @@ void Scene_15_Init(scene_15_t *scene)
 
 void Scene_15_Tick(scene_15_t *scene)
 {
-	int16_t lastTextPos = scene->scene.textPos;
-
-	if (scene->scene.textPos != lastTextPos)
+	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
 		switch(scene->scene.text[scene->scene.textPos])
 		{
@@ -3343,9 +3336,7 @@ void Scene_16_Init(scene_16_t *scene)
 
 void Scene_16_Tick(scene_16_t *scene)
 {
-	int16_t lastTextPos = scene->scene.textPos;
-
-	if (scene->scene.textPos != lastTextPos)
+	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
 		switch(scene->scene.text[scene->scene.textPos])
 		{
@@ -4037,6 +4028,7 @@ int TIC_Story (void)
 		introScenes[currentScene]->tic(introScenes[currentScene]);
 	}
 
+	introScenes[currentScene]->lastTextPos = introScenes[currentScene]->textPos;
 	TIC_Text(introScenes[currentScene]);
 
 	return exit;
