@@ -1174,6 +1174,8 @@ void Scene_6_Tick(scene_6_t *scene)
 			scene->stacheCounter = 0;
 			scene->scene.textPos++;
 		}
+
+		scene->scene.drawText++;
 	}
 
 	if ((sceneFrameCount & 7) == 0)
@@ -2492,6 +2494,8 @@ void Scene_12_Tick(scene_12_t *scene)
 			default:
 				break;
 		}
+
+		scene->scene.drawText++;
 	}
 }
 
@@ -3176,6 +3180,8 @@ void Scene_14_Tick(scene_14_t *scene)
 			default:
 				break;
 		}
+
+		scene->scene.drawText++;
 	}
 }
 
@@ -3262,6 +3268,8 @@ void Scene_15_Tick(scene_15_t *scene)
 			default:
 				break;
 		}
+
+		scene->scene.drawText++;
 	}
 }
 
@@ -3361,6 +3369,8 @@ void Scene_16_Tick(scene_16_t *scene)
 			default:
 				break;
 		}
+
+		scene->scene.drawText++;
 	}
 }
 
