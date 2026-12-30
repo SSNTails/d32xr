@@ -713,6 +713,9 @@ static void P_RecordRotate(player_t *player)
 	player->mo->momy = REALMOMY(player) + yAmt;
 	player->cmomx = xAmt;
 	player->cmomy = yAmt;
+
+	player->mo->angle -= spinangle;
+	player->stillTimer = 0;
 }
 
 static void P_PlayerOnSpecial3DFloor(player_t *player, sector_t *originalSector)
