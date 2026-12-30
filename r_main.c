@@ -1015,6 +1015,13 @@ void R_SetFlatData(int f, uint8_t *start, int size)
 	if (w == 1 && h == 1)
 		flatpixels[f].flags |= FLF_COLOR;
 
+	// Disco record
+	{
+		const char *flatname = W_GetNameForNum(firstflat + f);
+		if (!D_strcasecmp(flatname, "DRECORD"))
+			flatpixels[f].flags |= FLF_SPIN;
+	}
+
 	// Determine the sizeShift value
 	flatpixels[f].sizeShift = 0;
 	if (flatpixels[f].height < flatpixels[f].width)

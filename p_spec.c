@@ -678,6 +678,46 @@ void P_LinedefExecute(uint8_t tag, player_t *player, sector_t *caller)
 ===============================================================================
 */
 
+static int nearest_256(int v)
+{
+    return (v & ~255) + 128;
+}
+
+static void nearest_256_xy(int x, int y, int *out_x, int *out_y)
+{
+    *out_x = nearest_256(x);
+    *out_y = nearest_256(y);
+}
+
+static void P_RecordRotate(player_t *player)
+{
+	fixed_t axisX, axisY;
+	nearest_256_xy(player->mo->x >> FRACBITS, player->mo->y >> FRACBITS, &axisX, &axisY);
+
+	axisX <<= FRACBITS;
+	axisY <<= FRACBITS;
+
+	const fixed_t x = player->mo->x - axisX;
+	const fixed_t y = player->mo->y - axisY;
+	const angle_t spinangle = 1 << 26; // Same per-tic rotation as FLF_SPIN records
+	const angle_t rotationAngle = -spinangle;
+
+	fixed_t rotatedX = axisX;
+	fixed_t rotatedY = axisY;
+	P_ThrustValues(rotationAngle, x, &rotatedX, &rotatedY);
+	P_ThrustValues(rotationAngle + ANG90, y, &rotatedX, &rotatedY);
+
+	const fixed_t xAmt = rotatedX - player->mo->x;
+	const fixed_t yAmt = rotatedY - player->mo->y;
+	player->mo->momx = REALMOMX(player) + xAmt;
+	player->mo->momy = REALMOMY(player) + yAmt;
+	player->cmomx = xAmt;
+	player->cmomy = yAmt;
+
+	player->mo->angle -= spinangle;
+	player->stillTimer = 0;
+}
+
 static void P_PlayerOnSpecial3DFloor(player_t *player, sector_t *originalSector)
 {
 	sector_t *fofsec;
@@ -718,7 +758,10 @@ static void P_PlayerOnSpecial3DFloor(player_t *player, sector_t *originalSector)
 				|| ((player->pflags & PF_VERTICALFLIP) && player->mo->z + (player->mo->theight << FRACBITS) == fofsec->floorheight))
 				P_LinedefExecute(fofsec->tag, player, fofsec);
 			break;
-			
+		case 254: // Record
+			if (player->mo->z == fofsec->ceilingheight)
+				P_RecordRotate(player);
+			break;
 		default:
 			break;
 	};
