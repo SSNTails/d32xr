@@ -421,6 +421,8 @@ void	R_SetupTextureCaches(int gamezonemargin);
 // killough 4/13/98: fake floors/ceilings for deep water / fake ceilings:
 const sector_t *R_FakeFlat(const sector_t *, sector_t *, boolean) ATTR_DATA_CACHE_ALIGN;
 
+#define PLANECOLSHIFT 2
+
 typedef void (*drawcol_t)(int, int, int, int, fixed_t, fixed_t, inpixel_t*, int);
 typedef void (*drawskycol_t)(int, int, int);
 typedef void (*drawspan_t)(int, int, int, int, fixed_t, fixed_t, fixed_t, fixed_t, inpixel_t*, int, int);
@@ -913,6 +915,10 @@ __attribute__((aligned(16)))
 	/* subsectors */
 	/* */
 	VINT		*vissectors/*[MAXVISSSEC]*/, *lastvissector;
+
+	/* per-frame {cos, sin} of each column's view angle, times distscale, */
+	/* >> PLANECOLSHIFT to fit 16 bits */
+	int16_t	*planecols/*[SCREENWIDTH*2]*/;
 
 	/* */
 	/* planes */
