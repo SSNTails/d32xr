@@ -234,6 +234,11 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 
     unsigned short *newclipbounds = segl->clipbounds;
 
+#ifdef FLOOR_OVER_FLOOR
+    visplane_t *backfofplane = NULL;
+    visplane_t *frontfofplane = NULL;
+#endif
+
     const int cyvh = (centerY << 16) | viewportHeight;
 
     for (x = start; x <= stop; x++)
@@ -371,10 +376,14 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 
 //                    if (top < bottom)
                     {
-                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->backfofInfo.compare, x, stop);
-                        unsigned short *fof_bottomopen = fofplane->open;
+                        if (!backfofplane)
+                        {
+                            backfofplane = R_FindPlaneFOF(
+                                fofplaneHeight, segl->backfofInfo.compare,
+                                x, stop);
+                        }
 
-                        SETUPPER8(fof_bottomopen[x], top);
+                        SETUPPER8(backfofplane->open[x], top);
                     }
                 }
                 else if (segl->backfofHeight < 0) // Top of FOF is visible
@@ -394,13 +403,17 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 
                     if (top < bottom)
                     {
-                        visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->backfofInfo.compare, x, stop);
-                        unsigned short *fof_topopen = fofplane->open;
+                        if (!backfofplane)
+                        {
+                            backfofplane = R_FindPlaneFOF(
+                                fofplaneHeight, segl->backfofInfo.compare,
+                                x, stop);
+                        }
 
 //                        SETUPPER8(fof_topopen[x], 0xff);
 
-                        if (LOWER8(fof_topopen[x]) == 0)
-                            SETLOWER8(fof_topopen[x], bottom-1);
+                        if (LOWER8(backfofplane->open[x]) == 0)
+                            SETLOWER8(backfofplane->open[x], bottom-1);
                     }
                 }
             }
@@ -417,21 +430,23 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 
                 if (top < bottom)
                 {
-                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
-                    unsigned short *fof_bottomopen = fofplane->open;
-
-                    if (fof_bottomopen[x] == 0xff00)
+                    if (!frontfofplane)
                     {
-                        SETUPPER8(fof_bottomopen[x], 0);
-                        SETLOWER8(fof_bottomopen[x], bottom-1);
+                        frontfofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
                     }
-                    else if (UPPER8(fof_bottomopen[x]) == 0)
-                        fof_bottomopen[x] = 0xff00;
-                    
-                    SETLOWER8(fof_bottomopen[x], bottom-1);
 
-                    if (UPPER8(fof_bottomopen[x]) == 0xff)
-                        SETUPPER8(fof_bottomopen[x], top);
+                    if (frontfofplane->open[x] == 0xff00)
+                    {
+                        SETUPPER8(frontfofplane->open[x], 0);
+                        SETLOWER8(frontfofplane->open[x], bottom-1);
+                    }
+                    else if (UPPER8(frontfofplane->open[x]) == 0)
+                        frontfofplane->open[x] = 0xff00;
+                    
+                    SETLOWER8(frontfofplane->open[x], bottom-1);
+
+                    if (UPPER8(frontfofplane->open[x]) == 0xff)
+                        SETUPPER8(frontfofplane->open[x], top);
                 }
             }
             else if (actionbits & AC_FOFTOP) // Top of FOF is visible
@@ -447,13 +462,13 @@ static void R_SegLoop(viswall_t* segl, unsigned short* clipbounds)
 
                 if (top < bottom)
                 {
-                    visplane_t *fofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
-                    unsigned short *fof_topopen = fofplane->open;
+                    if (!frontfofplane)
+                        frontfofplane = R_FindPlaneFOF(fofplaneHeight, segl->frontfofInfo.compare, x, stop);
 
-                    SETUPPER8(fof_topopen[x], top);
+                    SETUPPER8(frontfofplane->open[x], top);
 
-                    if (LOWER8(fof_topopen[x]) == 0)
-                        SETLOWER8(fof_topopen[x], bottom-1);
+                    if (LOWER8(frontfofplane->open[x]) == 0)
+                        SETLOWER8(frontfofplane->open[x], bottom-1);
                 }
             }
         }
