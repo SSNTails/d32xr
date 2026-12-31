@@ -505,9 +505,9 @@ static void R_DrawPlanes2(int isFOF)
     if (vd.gsortedvisplanes == NULL)
         return;
 
-    angle = (vd.viewangle - ANG90) >> ANGLETOFINESHIFT;
-    basexscale = FixedDiv(finecosine(angle), centerXFrac);
-    baseyscale = -FixedDiv(finesine(angle), centerXFrac);
+    angle = vd.viewangle >> ANGLETOFINESHIFT;
+    basexscale = FixedDiv(finesine(angle), centerXFrac);
+    baseyscale = FixedDiv(finecosine(angle), centerXFrac);
 
     lpl.cols = vd.planecols;
 
@@ -539,7 +539,7 @@ static void R_DrawPlanes2(int isFOF)
             lpl.y = -vd.viewx;
 #endif
             lpl.angle = vd.viewangle + ANG90;
-            lpl.basexscale = -baseyscale;
+            lpl.basexscale = baseyscale;
             lpl.baseyscale = -basexscale;
             lpl.xoff = LOWER8(pl->key.parts.offs);
             lpl.yoff = UPPER8(pl->key.parts.offs);
