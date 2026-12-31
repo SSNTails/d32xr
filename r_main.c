@@ -1890,21 +1890,17 @@ visplane_t* R_FindPlaneFOF(fixed_t height,
 	{
 		next = check->next;
 
+		// FOF spans can be assembled from separate top and bottom bounds.
 		if ((check->flags & VPFLAGS_ISFOF)
 			&& height == check->height // same plane as before?
 			&& compare == check->key.compare)
 		{
-			// NOTE: Not checking MARKEDOPEN here probably causes some problems.
-			// We just don't know what yet.
-//			if (MARKEDOPEN(check->open[start]))
-			{
-				// found a plane, so adjust bounds and return it
-				if (start < check->minx)
-					check->minx = start; // mark the new edge
-				if (stop > check->maxx)
-					check->maxx = stop;  // mark the new edge
-				return check; // use the same one as before
-			}
+			// Reuse matching FOF planes; the caller extends its open bounds.
+			if (start < check->minx)
+				check->minx = start; // mark the new edge
+			if (stop > check->maxx)
+				check->maxx = stop;  // mark the new edge
+			return check; // use the same one as before
 		}
 	}
 
