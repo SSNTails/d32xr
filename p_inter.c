@@ -942,7 +942,7 @@ void P_DamageMobj(mobj_t *target, mobj_t *inflictor, mobj_t *source, int damage)
 					floor->delayTimer = floor->delay = 2*TICRATE;
 					floor->sector = I_TO_SEC(s);
 					floor->speed = 8*FRACUNIT;
-					floor->texture = 33;
+					floor->texture = R_FlatNumForName("CEBRAMBL");
 					floor->floordestheight = (floor->sector->floorheight >> FRACBITS) - 32;
 				}
 			}
