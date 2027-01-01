@@ -235,7 +235,17 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     mipsizeY = flatpixels[flatnum].height;
 #endif
 
-    if (lpl->flags & FLF_ROTATE)
+    if (lpl->flags & FLF_SPIN)
+    {
+        fixed_t length = FixedMul(distance, distscale[x] << 1);
+        angle_t angle = (lpl->angle + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
+
+        xfrac = FixedMul(finecosine(angle), length);
+        xfrac = lpl->x + xfrac - (lpl->xoff << FRACBITS);
+        yfrac = FixedMul(finesine(angle), length);
+        yfrac = lpl->y - yfrac + (lpl->yoff << FRACBITS);
+    }
+    else if (lpl->flags & FLF_ROTATE)
     {
         xfrac = lpl->x - FixedMul(distance, lpl->cols[x*2+1] << PLANECOLSHIFT);
         yfrac = lpl->y - FixedMul(distance, lpl->cols[x*2+0] << PLANECOLSHIFT);
