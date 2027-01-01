@@ -66,7 +66,19 @@ boolean P_ThingHeightClip (mobj_t *thing)
 	}
 	
 	if (thing->ceilingz - thing->floorz < (thing->theight<<FRACBITS))
-		return false;
+	{
+		if (!thing->player)
+			return false;
+
+		player_t *player = &players[thing->player-1];
+		if (player->pflags & PF_SPINNING)
+			return false;
+
+		// Try to go into a spin, since you might fit that way.
+		P_ResetScore(player);
+		player->pflags |= PF_SPINNING;
+		P_SetMobjState(player->mo, S_PLAY_ATK1);
+	}
 		
 	return true;
 }
