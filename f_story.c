@@ -1338,7 +1338,7 @@ void Scene_7_Draw(scene_7_t *scene)
 						7,
 						2,
 						true,
-						scene->scene.background
+						(pixel_t*)scene->scene.background
 					);
 				}
 				else {
@@ -1353,7 +1353,7 @@ void Scene_7_Draw(scene_7_t *scene)
 						scene->sleepDark->height,
 						320,
 						true,
-						scene->scene.background
+						(pixel_t*)scene->scene.background
 					);
 				}
 			}

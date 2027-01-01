@@ -102,7 +102,7 @@ VINT screenpos;
 
 void O_Init (void)
 {
-	int cd_avail;
+//	int cd_avail;
 
 /* cache all needed graphics */
 	o_cursor1 = W_CheckNumForName("M_CURSOR");

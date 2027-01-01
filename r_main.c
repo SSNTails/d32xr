@@ -511,8 +511,6 @@ int R_SetupMDPalettes(const char *name, int palettes_lump, int bank, int flags)
 	return 0;
 }
 
-
-
 int R_SetupLetterBox(int border_type)
 {
 	// Retrieve lumps for drawing the sky on the MD.
@@ -554,11 +552,12 @@ int R_SetupLetterBox(int border_type)
 	palette_ptr = (uint8_t *)W_POINTLUMPNUM(lump);
 	palette_size = W_LumpLength(lump);
 
-
 	Mars_LoadLetterBox(
 			tiles_ptr, tiles_size,
 			sprites_ptr, sprites_size,
 			palette_ptr, palette_size);
+
+	return 0;
 }
 
 
