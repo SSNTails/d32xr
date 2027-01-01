@@ -17,6 +17,7 @@ struct localplane_s;
 typedef struct localplane_s
 {
     visplane_t* pl;
+    const int16_t *cols;
     fixed_t height;
     angle_t angle;
     fixed_t x, y;
@@ -193,8 +194,7 @@ static void R_DrawSpinningSpan(int y, int x, int x2, int light,
 static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
 {
     fixed_t distance;
-    fixed_t length, xfrac, yfrac, xstep, ystep;
-    angle_t angle;
+    fixed_t xfrac, yfrac, xstep, ystep;
 #ifdef SIMPLELIGHT
     const int light = lpl->lightmax;
 #else
@@ -218,8 +218,6 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
         : "=&r" (t) : "r" (distance), "r"(lpl->lightcoef) : "r0");
 #endif
 
-    length = FixedMul(distance, distscale[x] << 1);
-
     xstep = FixedMul(distance, lpl->basexscale);
     ystep = FixedMul(distance, lpl->baseyscale);
 
@@ -237,12 +235,16 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     mipsizeY = flatpixels[flatnum].height;
 #endif
 
-    angle = (lpl->angle + (xtoviewangle[x]<<FRACBITS)) >> ANGLETOFINESHIFT;
-
-    xfrac = FixedMul(finecosine(angle), length);
-    xfrac = lpl->x + xfrac - (lpl->xoff << FRACBITS);
-    yfrac = FixedMul(finesine(angle), length);
-    yfrac = lpl->y - yfrac + (lpl->yoff << FRACBITS);
+    if (lpl->flags & FLF_ROTATE)
+    {
+        xfrac = lpl->x - FixedMul(distance, lpl->cols[x*2+1] << PLANECOLSHIFT);
+        yfrac = lpl->y - FixedMul(distance, lpl->cols[x*2+0] << PLANECOLSHIFT);
+    }
+    else
+    {
+        xfrac = lpl->x + FixedMul(distance, lpl->cols[x*2+0] << PLANECOLSHIFT);
+        yfrac = lpl->y - FixedMul(distance, lpl->cols[x*2+1] << PLANECOLSHIFT);
+    }
     yfrac *= mipsizeY;
 
     if (lpl->sizeShift > 0)
@@ -299,7 +301,6 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     }
 #endif
 
-    
     if (!(lpl->flags & FLF_SPIN))
     {
         if (lpl->flags & FLF_WAVY)
@@ -329,6 +330,7 @@ static void R_MapFlatPlane(localplane_t* lpl, int y, int x, int x2)
     }
     else
     {
+        fixed_t length = FixedMul(distance, distscale[x] << 1);
         angle_t baseangle = (lpl->angle - lpl->spinAngle
             + (xtoviewangle[x] << FRACBITS)) >> ANGLETOFINESHIFT;
         fixed_t mapXfrac = lpl->spinBaseX + FixedMul(finecosine(baseangle), length);
@@ -492,23 +494,22 @@ static void R_DrawPlanes2(int isFOF)
     localplane_t lpl;
     visplane_t* pl;
     fixed_t basexscale, baseyscale;
-    fixed_t basexscale2, baseyscale2;
 
 #ifdef MARS
     Mars_ClearCacheLine(&vd.lastvisplane);
     Mars_ClearCacheLine(&vd.gsortedvisplanes);
     Mars_ClearCacheLines(vd.gsortedvisplanes, (MAXVISPLANES * sizeof(*vd.gsortedvisplanes) + 15) / 16);
+    Mars_ClearCacheLines(vd.planecols, (SCREENWIDTH * 2 * sizeof(*vd.planecols)) / 16);
 #endif
 
     if (vd.gsortedvisplanes == NULL)
         return;
 
-    angle = (vd.viewangle - ANG90) >> ANGLETOFINESHIFT;
-    basexscale = FixedDiv(finecosine(angle), centerXFrac);
-    baseyscale = -FixedDiv(finesine(angle), centerXFrac);
-    angle = (vd.viewangle) >> ANGLETOFINESHIFT;
-    basexscale2 = FixedDiv(finecosine(angle), centerXFrac);
-    baseyscale2 = -FixedDiv(finesine(angle), centerXFrac);
+    angle = vd.viewangle >> ANGLETOFINESHIFT;
+    basexscale = FixedDiv(finesine(angle), centerXFrac);
+    baseyscale = FixedDiv(finecosine(angle), centerXFrac);
+
+    lpl.cols = vd.planecols;
 
     while ((pl = R_GetNextPlane((uint16_t *)vd.gsortedvisplanes)) != NULL)
     {
@@ -538,8 +539,8 @@ static void R_DrawPlanes2(int isFOF)
             lpl.y = -vd.viewx;
 #endif
             lpl.angle = vd.viewangle + ANG90;
-            lpl.basexscale = basexscale2;
-            lpl.baseyscale = baseyscale2;
+            lpl.basexscale = baseyscale;
+            lpl.baseyscale = -basexscale;
             lpl.xoff = LOWER8(pl->key.parts.offs);
             lpl.yoff = UPPER8(pl->key.parts.offs);
         }

@@ -1361,6 +1361,33 @@ extern	pixel_t	*screens[2];	/* [viewportWidth*viewportHeight];  */
 /*
 ==================
 =
+= R_SetupPlaneColumns
+=
+= For each column, precompute the cosine and sine of its view angle
+= premultiplied by the distance scale, so that R_MapPlane only needs
+= to scale them by the plane distance.
+=
+==================
+*/
+
+static void R_SetupPlaneColumns(void)
+{
+	int x;
+	const angle_t viewangle = vd.viewangle;
+	int16_t *pc = vd.planecols;
+
+	for (x = 0; x < viewportWidth; x++)
+	{
+		fixed_t ds = (fixed_t)distscale[x] << 1;
+		angle_t angle = (viewangle + (xtoviewangle[x]<<FRACBITS)) >> ANGLETOFINESHIFT;
+		*pc++ = (FixedMul(finecosine(angle), ds)) >> PLANECOLSHIFT;
+		*pc++ = (FixedMul(finesine(angle), ds)) >> PLANECOLSHIFT;
+	}
+}
+
+/*
+==================
+=
 = R_Setup
 =
 ==================
@@ -1368,7 +1395,7 @@ extern	pixel_t	*screens[2];	/* [viewportWidth*viewportHeight];  */
 #define AIMINGTODY(a) ((finetangent((2048+(((int)a)>>ANGLETOFINESHIFT)) & FINEMASK)*160)>>FRACBITS)
 
 static void R_Setup (int displayplayer, visplane_t *visplanes_,
-	visplane_t **visplanes_hash_, VINT *vissectors_, int *viswallex_)
+	visplane_t **visplanes_hash_, VINT *vissectors_, int *viswallex_, int16_t *planecols_)
 {
 	VINT waterpal = 0;
 	int 		i;
@@ -1765,6 +1792,12 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 	vd.vissectors = vissectors_;
 	vd.lastvissector = vd.vissectors;	/* no subsectors visible yet */
 
+	vd.planecols = planecols_;
+#ifndef MARS
+	if (detailmode != detmode_potato)
+		R_SetupPlaneColumns();
+#endif
+
 	for (i = 0; i < NUM_VISPLANES_BUCKETS; i++)
 		vd.visplanes_hash[i] = NULL;
 
@@ -1786,6 +1819,8 @@ void Mars_Sec_R_Setup(void)
 
 	for (i = 0; i < NUM_VISPLANES_BUCKETS; i++)
 		vd.visplanes_hash[i] = NULL;
+
+	R_SetupPlaneColumns();
 
 	I_SetThreadLocalVar(DOOMTLS_FRAMEBUFFER, viewportbuffer);
 #ifdef USE_DECALS
@@ -1990,6 +2025,11 @@ void R_RenderPlayerView(int displayplayer)
 		visplane_t *visplanes_hash_[NUM_VISPLANES_BUCKETS];
 	VINT vissectors_[((MAXVISSSEC > MAXVISSPRITES ? MAXVISSSEC : MAXVISSPRITES) + 1) * 2];
 	int viswallex_[MAXWALLCMDS + 1] __attribute__((aligned(16)));
+#ifdef MARS
+	// aligned to the SH-2 cache line, so clearing its cache lines touches nothing else
+	__attribute__((aligned(16)))
+#endif
+	int16_t planecols_[SCREENWIDTH*2];
 
 	if (sky_in_view == 0) {
 		effects_flags &= (~EFFECTS_COPPER_SKY_IN_VIEW);
@@ -1998,7 +2038,7 @@ void R_RenderPlayerView(int displayplayer)
 
 	t_total = I_GetFRTCounter();
 
-	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_, viswallex_);
+	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_, viswallex_, planecols_);
 
 	if (leveltime < 30 && IsLevelType(LevelType_Normal)) {
 		// Whole screen is black right now anyway
