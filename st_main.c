@@ -471,18 +471,21 @@ static void ST_Drawer_ (stbar_t* sb)
 		V_DrawStringCenter(&menuFont, 160, 6, "TIME LEFT");
 #endif
 		const int delaytime = 3*TICRATE;
-		int playTime = players[0].playTime - delaytime + TICRATE - sb->exiting - sb->deadTimer;
-		int timeLeft = (gamemapinfo.timeLimit - playTime)/TICRATE;
+		int playTime = players[0].playTime - delaytime + TICRATE;
+		if (sb->exiting) {
+			playTime -= (sb->exiting - 1);
+		}
+		int timeLeft = (gamemapinfo.timeLimit - playTime + (TICRATE-1))/TICRATE;
 		if (timeLeft < 0)
 			timeLeft = 0;
-		if (timeLeft > gamemapinfo.timeLimit/TICRATE)
+		else if (timeLeft > gamemapinfo.timeLimit/TICRATE)
 			timeLeft = gamemapinfo.timeLimit/TICRATE;
 #ifndef HIDE_HUD
 		if (timeLeft > 9) {
 			V_DrawValueCenter(&hudNumberFont, 160, 18, timeLeft);
 		}
 		else if (timeLeft >= 0) {
-			int size_index = (((playTime<<5) / 15) & 63);
+			int size_index = sb->exiting ? 0 : (((playTime<<5) / 15) & 63);
 			fixed_t size_scale = FRACUNIT + (2048 * (63 - size_index));
 			DrawScaledJagobj(
 					hudNumberFont.charCache[timeLeft],
