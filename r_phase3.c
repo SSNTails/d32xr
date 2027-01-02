@@ -11,7 +11,7 @@
 static atomic_flag spr_lock = ATOMIC_FLAG_INIT;
 
 static void R_PrepMobj(mobj_t* thing) ATTR_DATA_CACHE_ALIGN;
-static void R_PrepRing(ringmobj_t* thing, const int scenery) ATTR_DATA_CACHE_ALIGN;
+static void R_PrepRing(ringmobj_t* thing, VINT isector, const int scenery) ATTR_DATA_CACHE_ALIGN;
 void R_SpritePrep(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
 #define R_LockSpr() do { while (atomic_flag_test_and_set(&spr_lock)); } while(0)
@@ -228,7 +228,7 @@ static void R_PrepMobj(mobj_t *thing)
 //   vis->colormaps = dc_colormaps;
 }
 
-static void R_PrepRing(ringmobj_t *thing, const int scenery)
+static void R_PrepRing(ringmobj_t *thing, VINT isector, const int scenery)
 {
    fixed_t tr_x, tr_y;
    fixed_t tx, tz, x1, x2;
@@ -349,7 +349,7 @@ static void R_PrepRing(ringmobj_t *thing, const int scenery)
    // killough 3/27/98: exclude things totally separated
    // from the viewer, by either water or fake ceilings
    // killough 4/11/98: improve sprite clipping for underwater/fake ceilings
-   const sector_t *sec = SS_SECTOR(thing->isubsector);
+   const sector_t *sec = I_TO_SEC(isector);
    const VINT heightsec = sec->heightsec;
    const fixed_t thingz = scenery ? (thing->type < MT_STALAGMITE0 || thing->type > MT_STALAGMITE7 ? (sec->floorheight + (zoff << (FRACBITS+5))) : sec->ceilingheight - mobjinfo[thing->type].height) : zoff << FRACBITS;
 
@@ -474,7 +474,7 @@ void R_SpritePrep(void)
          R_UnlockSpr();
 
          if (thing->flags & MF_RINGMOBJ)
-            R_PrepRing((ringmobj_t*)thing, !!(thing->flags & MF_NOBLOCKMAP)); // Devolve the MF_BLOCKMAP flag into a 1 or 0
+            R_PrepRing((ringmobj_t*)thing, *pse, !!(thing->flags & MF_NOBLOCKMAP)); // Devolve the MF_BLOCKMAP flag into a 1 or 0
          else if (!(thing->flags2 & MF2_DONTDRAW))
             R_PrepMobj((mobj_t*)thing);
       }

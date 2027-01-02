@@ -909,7 +909,11 @@ __attribute__((aligned(16)))
 	/* */
 	/* sprites */
 	/* */
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
 	viswall_t	* volatile vissprites/*[MAXVISSPRITES]*/, * volatile  lastsprite_p, * volatile vissprite_p;
+	int * volatile gsortedsprites;
 
 	/* */
 	/* subsectors */
@@ -923,6 +927,9 @@ __attribute__((aligned(16)))
 	/* */
 	/* planes */
 	/* */
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
 	visplane_t		* volatile visplanes/*[MAXVISPLANES]*/, * volatile lastvisplane;
 	int * volatile gsortedvisplanes;
 	visplane_t * volatile * visplanes_hash;
@@ -931,8 +938,6 @@ __attribute__((aligned(16)))
 	/* openings / misc refresh memory */
 	/* */
 	unsigned short	* volatile segclip, * volatile lastsegclip;
-
-	int * volatile gsortedsprites;
 
 	uint8_t *columncache[2]; // composite column cache for both CPUs
 
