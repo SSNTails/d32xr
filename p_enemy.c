@@ -1065,14 +1065,20 @@ void A_AwardBox(mobj_t *actor, int16_t var1, int16_t var2)
 			player->powers[pw_extralife] = EXTRALIFETICS + 1;
 			break;
 		case MT_INVULN_ICON:
-			player->powers[pw_invulnerability] = INVULNTICS + 1;
-			S_StopSong();
-			S_StartSong(gameinfo.invincMus, 0, cdtrack_invincibility);
+			if (!player->powers[pw_super])
+			{
+				player->powers[pw_invulnerability] = INVULNTICS + 1;
+				S_StopSong();
+				S_StartSong(gameinfo.invincMus, 0, cdtrack_invincibility);
+			}
 			break;
 		case MT_SNEAKERS_ICON:
-			player->powers[pw_sneakers] = SNEAKERTICS + 1;
-			S_StopSong();
-			S_StartSong(gameinfo.sneakerMus, 0, cdtrack_sneakers);
+			if (!player->powers[pw_super])
+			{
+				player->powers[pw_sneakers] = SNEAKERTICS + 1;
+				S_StopSong();
+				S_StartSong(gameinfo.sneakerMus, 0, cdtrack_sneakers);
+			}
 			break;
 		default:
 			// Dunno what kind of monitor this is, but we fail gracefully.

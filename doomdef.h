@@ -447,6 +447,7 @@ typedef enum
 	pw_extralife,
 	pw_underwater,
 	pw_spacetime,
+	pw_super,
 	NUMPOWERS
 } powertype_t;
 

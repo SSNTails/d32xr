@@ -41,6 +41,25 @@ void P_InstaThrust(mobj_t *mo, angle_t angle, fixed_t move)
 	P_ThrustValues(angle, move, &mo->momx, &mo->momy);
 }
 
+void P_DoSuperTransformation(player_t *player)
+{
+	player->powers[pw_super] = 1;
+	player->powers[pw_sneakers] = TICRATE;
+	player->powers[pw_invulnerability] = TICRATE;
+
+	S_StopSong();
+	S_StartSong(gameinfo.invincMus, 1, cdtrack_invincibility);
+}
+
+void P_DoSuperDetransformation(player_t *player)
+{
+	player->powers[pw_super] = 0;
+	player->powers[pw_sneakers] = 0;
+	player->powers[pw_invulnerability] = 0;
+	
+	P_RestoreMusic(player);
+}
+
 static void P_InnerCheckFloatbobPlatforms(player_t *player, sector_t *sector)
 {
 	if (sector->fofsec < 0 || sector->heightsec < 0)
@@ -1356,6 +1375,9 @@ static void P_DoJumpStuff(player_t *player)
 		}
 
 		player->pflags &= ~PF_JUMPDOWN;
+
+		if ((buttons & BT_ACTION_SPIN) && emeralds >= 127 && !player->powers[pw_super] && player->health > 50)
+			P_DoSuperTransformation(player);
 	}
 }
 
@@ -2062,7 +2084,7 @@ void P_PlayerThink(player_t *player)
 {
 	if (player->pflags & PF_CHANGESECTOR)
 		P_ChangeSectorPlayer(player);
-
+emeralds = 127;
 	P_PlayerInSpecialSector(player);
 
 	ticphase = 20;
@@ -2120,15 +2142,34 @@ void P_PlayerThink(player_t *player)
 	/* */
 	/* counters */
 	/* */
-	if (player->powers[pw_sneakers])
-	{
-		player->powers[pw_sneakers]--;
-		if (player->powers[pw_sneakers] == 1)
-			P_RestoreMusic(player);
-	}
 
-	if (player->powers[pw_invulnerability])
-		player->powers[pw_invulnerability]--;
+	if (player->powers[pw_super])
+	{
+		if (player->exiting)
+			P_DoSuperDetransformation(player);
+		else if (leveltime % TICRATE == 0)
+		{
+			player->health--;
+
+			if (player->health < 255)
+				player->mo->health = (uint8_t)player->health;
+
+			if (player->health == 1)
+				P_DoSuperDetransformation(player);
+		}
+	}
+	else
+	{
+		if (player->powers[pw_sneakers])
+		{
+			player->powers[pw_sneakers]--;
+			if (player->powers[pw_sneakers] == 1)
+				P_RestoreMusic(player);
+		}
+
+		if (player->powers[pw_invulnerability])
+			player->powers[pw_invulnerability]--;
+	}
 
 	if (player->powers[pw_underwater] && (gamemapinfo.mapNumber < SSTAGE_START || gamemapinfo.mapNumber > SSTAGE_END))
 		player->powers[pw_underwater]--;
