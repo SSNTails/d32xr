@@ -132,15 +132,13 @@ typedef struct
 	jagobj_t *crosshair;
 	jagobj_t *targetAcquired;
 	jagobj_t *gfzMountainText;
-	jagobj_t *compass;
-	jagobj_t *bar;
 	jagobj_t *bottomLeftInd[4];
 	jagobj_t *left;
 	jagobj_t *right;
 	int barAnim;
-	int acquiredWidth;
-	int gfzWidth;
-	int slideCount;
+	int acquiredWidth;				// "TARGET ACQUIRED" text
+	int gfzWidth;					// "GREENFLOWER MOUNTAIN" text
+	int slideCount;					// Position the Tails and Knuckles pictures
 	fixed_t crosshairScale;
 } scene_8_t;
 
@@ -209,25 +207,14 @@ typedef struct
 typedef struct
 {
 	storyscene_t scene;
+	VINT picSonicChase;		// CHSSON1
+	VINT picSonicSmash;		// CHSSON2
+	VINT picTailsChase[2];	// CHSTLSA1 and CHSTLSA2
+	VINT picTailsSmash[2];	// CHSTLSB1 and CHSTLSB1
 	jagobj_t *sonic;
+	jagobj_t *tails[2];
 	jagobj_t *jettA[2];
 	jagobj_t *jettB[2];
-	jagobj_t *tails[2];
-	coord_t sonicPos;
-	coord_t tailsPos;
-	coord_t jettPos;
-	fixed_t sonicScale;
-	fixed_t tailsScale;
-	fixed_t jettScale;
-} scene_13_a_t;
-
-typedef struct
-{
-	storyscene_t scene;
-	jagobj_t *sonic;
-	jagobj_t *jettA[2];
-	jagobj_t *jettB[2];
-	jagobj_t *tails[2];
 	jagobj_t *boom[6];
 	coord_t sonicPos;
 	coord_t tailsPos;
@@ -238,14 +225,14 @@ typedef struct
 	fixed_t tailsScale;
 	fixed_t jettScale;
 	fixed_t boomScale;
-} scene_13_b_t;
+} scene_14_t;
 
 typedef struct 
 {
 	storyscene_t scene;
 	jagobj_t *talk[4];
 	int talkCounter;
-} scene_14_t;
+} scene_15_t;
 
 typedef struct 
 {
@@ -254,7 +241,7 @@ typedef struct
 	jagobj_t *talk[4];
 	boolean eyesOpen;
 	int talkCounter;
-} scene_15_t;
+} scene_16_t;
 
 typedef struct 
 {
@@ -264,7 +251,7 @@ typedef struct
 	boolean sonicTalking; // Otherwise, draw nothing (waiting for Tails to finish)
 	int sTalkCounter;
 	int tTalkCounter;
-} scene_16_t;
+} scene_17_t;
 
 typedef struct
 {
@@ -272,7 +259,7 @@ typedef struct
 } scene_2_t, scene_3_t;
 
 //#define NUMSCENES 12
-#define NUMSCENES	18
+#define NUMSCENES	17
 storyscene_t *introScenes[NUMSCENES];
 
 // TODO: belongs elsewhere as a utility function - can often be calculated at runtime.
@@ -874,12 +861,15 @@ void Scene_5_Init(scene_5_t *scene)
 
 	scene->blipShift = 6; // <= 5 means it draws
 	scene->animationCounter = 0;
-
-	S_StartSound(NULL, sfx_s3k_5f);
 }
 
 void Scene_5_Tick(scene_5_t *scene)
 {
+	if (sceneFrameCount == 8) {
+		// Play a sound for the fist slamming.
+		S_StartSound(NULL, sfx_s3k_5f);
+	}
+
 	if ((sceneFrameCount & 7) == 0)
 	{
 		scene->animationCounter++;
@@ -1414,8 +1404,6 @@ void Scene_8_Init(scene_8_t *scene)
 	scene->crosshair = W_CacheLumpName("TGCROSSH", PU_LEVEL);
 	scene->targetAcquired = W_CacheLumpName("TGACQ", PU_LEVEL);
 	scene->gfzMountainText = W_CacheLumpName("TGGFZ", PU_LEVEL);
-	scene->compass = W_CacheLumpName("TGCOMPAS", PU_LEVEL);
-	scene->bar = W_CacheLumpName("TGBAR", PU_LEVEL);
 	scene->bottomLeftInd[0] = W_CacheLumpName("TGBAR1", PU_LEVEL);
 	scene->bottomLeftInd[1] = W_CacheLumpName("TGBAR2", PU_LEVEL);
 	scene->bottomLeftInd[2] = W_CacheLumpName("TGBAR3", PU_LEVEL);
@@ -1435,57 +1423,76 @@ void Scene_8_Tick(scene_8_t *scene)
 			scene->barAnim = 0;		
 	}
 
-	if (currentPhase == 0 && phaseFrameCount > 120)
+	if (currentPhase == 0)
 	{
-		// Play sound
-		NextPhase();
+		//TODO: Play sound
+
+		if (phaseFrameCount > 120) {
+			if (scene->acquiredWidth < scene->targetAcquired->width) {
+				scene->acquiredWidth++;
+			}
+			else if (scene->gfzWidth < scene->gfzMountainText->width) {
+				scene->gfzWidth++;
+			}
+		}
 	}
 	else if (currentPhase == 1)
 	{
-		scene->acquiredWidth++;
-		if (scene->acquiredWidth > scene->targetAcquired->width)
-			scene->acquiredWidth = scene->targetAcquired->width;
+		if (phaseFrameCount == 0) {
+			// Crosshair zoom animation will last 8 frames.
+			scene->crosshairScale = 8*FRACUNIT;
+		}
 
-		if (phaseFrameCount > scene->targetAcquired->width)
-			NextPhase();
+		// Zoom out the crosshair graphic until it reaches a scale of 100%.
+		if (scene->crosshairScale > FRACUNIT) {
+			scene->crosshairScale -= FRACUNIT;
+		}
 	}
 	else if (currentPhase == 2)
 	{
-		scene->gfzWidth++;
-		if (scene->gfzWidth > scene->gfzMountainText->width)
-			scene->gfzWidth = scene->gfzMountainText->width;
-
-		if (phaseFrameCount > scene->gfzMountainText->width)
-		{
-			NextPhase();
-			scene->crosshairScale = 8*FRACUNIT;
+		if (phaseFrameCount >= 60) {
+			// Slide the Tails and Knuckles pictures inward.
+			if (scene->slideCount < 160) {
+				scene->slideCount++;
+			}
 		}
-	}
-	else if (currentPhase == 3)
-	{
-		if (scene->crosshairScale > FRACUNIT)
-			scene->crosshairScale -= FRACUNIT;
-
-		if (scene->crosshairScale <= FRACUNIT)
-		{
-			scene->crosshairScale = FRACUNIT;
-			NextPhase();
-		}
-	}
-	else if (currentPhase == 4 && phaseFrameCount >= 60)
-	{
-		// Things!
-		scene->slideCount++;
-		if (scene->slideCount > 160)
-			scene->slideCount = 160;
 	}
 }
 
 void Scene_8_Draw(scene_8_t *scene)
 {
-	if (!(currentPhase == 4 && scene->slideCount >= 160))
-	{
-		if (sceneFrameCount < 2)
+	if (sceneFrameCount < 2) {
+		// Initial background draw for the scene.
+		DrawJagobj3_15bpp(
+			scene->scene.background,
+			scene->scene.backgroundX,
+			scene->scene.backgroundY,
+			0,
+			0,
+			scene->scene.background->width,
+			scene->scene.background->height,
+			320,
+			false,
+			I_FrameBuffer()
+		);
+	}
+	else {
+		// Redraw background portion behind the animated bars.
+		DrawJagobj3_15bpp(
+			scene->scene.background,
+			scene->scene.backgroundX + 2,
+			scene->scene.backgroundY + 114,
+			2, 114,
+			scene->bottomLeftInd[scene->barAnim]->width,
+			scene->bottomLeftInd[scene->barAnim]->height,
+			320,
+			false,
+			I_FrameBuffer()
+		);
+
+		if (currentPhase == 1 && phaseFrameCount < 10)
+		{
+			// Redraw the background.
 			DrawJagobj3_15bpp(
 				scene->scene.background,
 				scene->scene.backgroundX,
@@ -1498,23 +1505,84 @@ void Scene_8_Draw(scene_8_t *scene)
 				false,
 				I_FrameBuffer()
 			);
-		else
-			DrawJagobj3_15bpp(
-				scene->scene.background,
-				scene->scene.backgroundX + 2,
-				scene->scene.backgroundY + 114,
-				2, 114,
-				scene->bottomLeftInd[scene->barAnim]->width,
-				scene->bottomLeftInd[scene->barAnim]->height,
-				320,
-				false,
-				I_FrameBuffer()
-			);
 
-		if (currentPhase > 0)
-		{
+			// Clear the outside area.
+			DrawFillRect_15bpp(0, 0, scene->scene.backgroundX, scene->scene.background->height, RGBto15bpp(0, 0, 0));
+			DrawFillRect_15bpp(scene->scene.backgroundX + scene->scene.background->width, 0, 320 - scene->scene.background->width - scene->scene.backgroundX, scene->scene.background->height, RGBto15bpp(0, 0, 0));
+
+			if (phaseFrameCount < 8) {
+				// Draw the crosshair scale at greater than 100%.
+				DrawScaledJagobj_15bppBlendWithOriginAndClipRect(
+					scene->crosshair,
+					scene->scene.backgroundX + (scene->scene.background->width / 2),
+					scene->scene.backgroundY + (scene->scene.background->height / 2),
+					scene->crosshair->width / 2,
+					scene->crosshair->height / 2,
+					scene->crosshairScale,
+					scene->crosshairScale,
+					1,
+					true,
+					0,
+					0,
+					320,
+					128,
+					I_FrameBuffer()
+				);
+			}
+		}
+		else if (currentPhase > 0) {
+			// Blinking crosshair.
+			if (phaseFrameCount & 8)
+			{
+				// Draw the crosshair at 100% scale.
+				DrawScaledJagobj_15bppBlendWithOrigin(
+					scene->crosshair,
+					scene->scene.backgroundX + (scene->scene.background->width / 2),
+					scene->scene.backgroundY + (scene->scene.background->height / 2),
+					scene->crosshair->width / 2,
+					scene->crosshair->height / 2,
+					scene->crosshairScale,
+					scene->crosshairScale,
+					1,
+					true,
+					I_FrameBuffer()
+				);
+			}
+			else if (phaseFrameCount >= 2)
+			{
+				// Make the crosshair disappear.
+				DrawJagobj3_15bpp(
+					scene->scene.background,
+					scene->scene.backgroundX + 68,
+					scene->scene.backgroundY + 39,
+					68, 39,
+					scene->crosshair->width,
+					scene->crosshair->height + 1,
+					320,
+					false,
+					I_FrameBuffer()
+				);
+			}
+		}
+
+		// Draw the bars in the lower-left corner.
+		DrawJagobj3_15bpp(
+			scene->bottomLeftInd[scene->barAnim],
+			scene->scene.backgroundX + 2,
+			scene->scene.backgroundY + 114,
+			0, 0,
+			scene->bottomLeftInd[scene->barAnim]->width,
+			scene->bottomLeftInd[scene->barAnim]->height,
+			320,
+			true,
+			I_FrameBuffer()
+		);
+
+		if (currentPhase < 2) {
+			// Write text at the top.
 			if (scene->acquiredWidth > 0)
 			{
+				// First line: "TARGET ACQUIRED"
 				DrawJagobj3_15bpp(
 					scene->targetAcquired,
 					scene->scene.backgroundX + 2,
@@ -1530,6 +1598,7 @@ void Scene_8_Draw(scene_8_t *scene)
 
 			if (scene->gfzWidth > 0)
 			{
+				// Second line: "GREENFLOWER MOUNTAIN"
 				DrawJagobj3_15bpp(
 					scene->gfzMountainText,
 					scene->scene.backgroundX + 2,
@@ -1542,131 +1611,34 @@ void Scene_8_Draw(scene_8_t *scene)
 					I_FrameBuffer()
 				);
 			}
-
-			DrawJagobj3_15bpp(
-				scene->compass,
-				scene->scene.backgroundX + 155,
-				scene->scene.backgroundY + 98,
-				0, 0,
-				scene->compass->width,
-				scene->compass->height,
-				320,
-				true,
-				I_FrameBuffer()
-			);
-			
-			DrawJagobj3_15bpp(
-				scene->bottomLeftInd[scene->barAnim],
-				scene->scene.backgroundX + 2,
-				scene->scene.backgroundY + 114,
-				0, 0,
-				scene->bottomLeftInd[scene->barAnim]->width,
-				scene->bottomLeftInd[scene->barAnim]->height,
-				320,
-				true,
-				I_FrameBuffer()
-			);
-
-			if (currentPhase >= 3)
-			{
-				if (currentPhase >= 4)
-				{
-					if (phaseFrameCount < 2)
-					{
-						DrawJagobj3_15bpp(
-							scene->scene.background,
-							scene->scene.backgroundX,
-							scene->scene.backgroundY,
-							0,
-							0,
-							scene->scene.background->width,
-							scene->scene.background->height,
-							320,
-							false,
-							I_FrameBuffer()
-						);
-
-						// Clear outside area
-						DrawFillRect_15bpp(0, 0, scene->scene.backgroundX, scene->scene.background->height, RGBto15bpp(0, 0, 0));
-						DrawFillRect_15bpp(scene->scene.backgroundX + scene->scene.background->width, 0, 320 - scene->scene.background->width - scene->scene.backgroundX, scene->scene.background->height, RGBto15bpp(0, 0, 0));
-					}
-					
-					if ((phaseFrameCount & 15) < 8)
-					{
-						DrawScaledJagobj_15bppBlendWithOrigin(
-							scene->crosshair,
-							scene->scene.backgroundX + (scene->scene.background->width / 2),
-							scene->scene.backgroundY + (scene->scene.background->height / 2),
-							scene->crosshair->width / 2,
-							scene->crosshair->height / 2,
-							scene->crosshairScale,
-							scene->crosshairScale,
-							1,
-							true,
-							I_FrameBuffer()
-						);
-					}
-					else if (phaseFrameCount >= 2)
-					{
-						DrawJagobj3_15bpp(
-							scene->scene.background,
-							scene->scene.backgroundX + 68,
-							scene->scene.backgroundY + 39,
-							68, 39,
-							scene->crosshair->width,
-							scene->crosshair->height + 1,
-							320,
-							false,
-							I_FrameBuffer()
-						);
-					}
-				}
-				else
-					DrawScaledJagobj_15bppBlendWithOriginAndClipRect(
-						scene->crosshair,
-						scene->scene.backgroundX + (scene->scene.background->width / 2),
-						scene->scene.backgroundY + (scene->scene.background->height / 2),
-						scene->crosshair->width / 2,
-						scene->crosshair->height / 2,
-						scene->crosshairScale,
-						scene->crosshairScale,
-						1,
-						true,
-						0,
-						0,
-						320,
-						128,
-						I_FrameBuffer()
-					);
-			}
 		}
-	}
+		else {
+			// Draw the Tails picture sliding in from the left.
+			DrawJagobj3_15bpp(scene->left,
+				-160 + scene->slideCount, 
+				0, 
+				0, 
+				0, 
+				scene->left->width, 
+				scene->left->height, 
+				320, 
+				false, 
+				I_FrameBuffer()
+			);
 
-	if (currentPhase == 4)
-	{
-		DrawJagobj3_15bpp(scene->left,
-			-160 + scene->slideCount, 
-			0, 
-			0, 
-			0, 
-			scene->left->width, 
-			scene->left->height, 
-			320, 
-			false, 
-			I_FrameBuffer()
-		);
-
-		DrawJagobj3_15bpp(scene->right, 
-			320 - scene->slideCount, 
-			0, 
-			0, 
-			0, 
-			scene->right->width, 
-			scene->right->height, 
-			320, 
-			false, 
-			I_FrameBuffer()
-		);
+			// Draw the Knuckles picture sliding in from the right.
+			DrawJagobj3_15bpp(scene->right, 
+				320 - scene->slideCount, 
+				0, 
+				0, 
+				0, 
+				scene->right->width, 
+				scene->right->height, 
+				320, 
+				false, 
+				I_FrameBuffer()
+			);
+		}
 	}
 }
 
@@ -1679,8 +1651,6 @@ void Scene_8_Stop(scene_8_t *scene)
 	Z_Free(scene->bottomLeftInd[2]);
 	Z_Free(scene->bottomLeftInd[1]);
 	Z_Free(scene->bottomLeftInd[0]);
-	Z_Free(scene->bar);
-	Z_Free(scene->compass);
 	Z_Free(scene->gfzMountainText);
 	Z_Free(scene->targetAcquired);
 	Z_Free(scene->crosshair);
@@ -2702,15 +2672,35 @@ void Scene_13_Stop(scene_13_t *scene)
 	Z_Free(scene->scene.background);	
 }
 
-void Scene_13_A_Init(scene_13_a_t *scene)
+void Scene_14_Init(scene_14_t *scene)
 {
-	scene->sonic = W_CacheLumpName("CHSSON1", PU_LEVEL);
-	scene->tails[0] = W_CacheLumpName("CHSTLSA1", PU_LEVEL);
-	scene->tails[1] = W_CacheLumpName("CHSTLSA2", PU_LEVEL);
 	scene->jettA[0] = W_CacheLumpName("EJJETA1", PU_LEVEL);
 	scene->jettA[1] = W_CacheLumpName("EJJETA2", PU_LEVEL);
 	scene->jettB[0] = W_CacheLumpName("CHSJETA1", PU_LEVEL);
 	scene->jettB[1] = W_CacheLumpName("CHSJETA2", PU_LEVEL);
+
+	scene->boom[0] = W_CacheLumpName("CHSBOOM1", PU_LEVEL);
+	scene->boom[1] = W_CacheLumpName("CHSBOOM2", PU_LEVEL);
+	scene->boom[2] = W_CacheLumpName("CHSBOOM3", PU_LEVEL);
+	scene->boom[3] = W_CacheLumpName("CHSBOOM4", PU_LEVEL);
+	scene->boom[4] = W_CacheLumpName("CHSBOOM5", PU_LEVEL);
+	scene->boom[5] = W_CacheLumpName("CHSBOOM6", PU_LEVEL);
+
+	scene->picSonicChase = W_GetNumForName("CHSSON1");
+	scene->picSonicSmash = W_GetNumForName("CHSSON2");
+	scene->picTailsChase[0] = W_GetNumForName("CHSTLSA1");
+	scene->picTailsChase[1] = W_GetNumForName("CHSTLSA2");
+	scene->picTailsSmash[0] = W_GetNumForName("CHSTLSB1");
+	scene->picTailsSmash[1] = W_GetNumForName("CHSTLSB1");
+
+	scene->sonic = W_CacheLumpNum(scene->picSonicChase, PU_LEVEL);
+	//scene->sonic = W_CacheLumpNum(scene->picSonicSmash, PU_LEVEL);
+
+	scene->tails[0] = W_CacheLumpNum(scene->picTailsChase[0], PU_LEVEL);
+	scene->tails[1] = W_CacheLumpNum(scene->picTailsChase[1], PU_LEVEL);
+
+	//scene->tails[0] = W_CacheLumpNum(scene->picTailsSmash[0], PU_LEVEL);
+	//scene->tails[1] = W_CacheLumpNum(scene->picTailsSmash[1], PU_LEVEL);
 
 	scene->sonicPos.x = -scene->sonic->width;
 	scene->sonicPos.y = -(scene->sonic->height >> 2);
@@ -2718,14 +2708,36 @@ void Scene_13_A_Init(scene_13_a_t *scene)
 	scene->jettPos.x = -scene->jettA[0]->width * 2;
 	scene->jettPos.y = -scene->jettA[0]->height;
 
-	scene->sonicScale = scene->tailsScale = scene->jettScale = (FRACUNIT / 16) * 14;
+	scene->sonicScale
+	= scene->tailsScale = scene->jettScale = (FRACUNIT / 16) * 14;
 	scene->jettScale <<= 1;
 
 	scene->tailsPos.x = 320 + scene->tails[0]->width;
 	scene->tailsPos.y = 200;
+
+	scene->boomScale = FRACUNIT * 4;
+
+	scene->boomIndex = 0;
+
+
+	//TODO: These initializations need to be done for phase 3
+	/*
+	scene->sonicPos.x = 0 - scene->sonic->width;
+	scene->sonicPos.y = 0;
+	scene->sonicScale = FRACUNIT;
+
+	scene->tailsPos.x = 160;
+	scene->tailsPos.y = 0 - scene->tails[0]->height;
+	scene->tailsScale = FRACUNIT;
+
+	scene->jettPos.x = 320 + scene->jettB[0]->width;
+	scene->jettPos.y = 180;
+
+	scene->jettScale = FRACUNIT * 2;
+	*/
 }
 
-void Scene_13_A_Tick(scene_13_a_t *scene)
+void Scene_14_Tick(scene_14_t *scene)
 {
 	if (currentPhase == 0)
 	{
@@ -2737,39 +2749,36 @@ void Scene_13_A_Tick(scene_13_a_t *scene)
 		}
 		if (phaseFrameCount > 120)
 		{
-			scene->jettPos.x += 16;
-			scene->jettPos.y += 8;
-			scene->jettScale += 512;
-
-			if (scene->jettPos.x > 400)
-			{
-				scene->jettScale = (FRACUNIT / 16) * 14;
-				scene->jettScale <<= 1;
-				NextPhase();
+			if (scene->jettPos.x <= 400) {
+				scene->jettPos.x += 16;
+				scene->jettPos.y += 8;
+				scene->jettScale += 512;
 			}
 		}
 	}
 	else if (currentPhase == 1)
 	{
-		if (phaseFrameCount > 60)
+		if (phaseFrameCount == 0) {
+			scene->jettScale = (FRACUNIT / 16) * 14;
+			scene->jettScale <<= 1;
+		}
+		else if (phaseFrameCount > 60 && scene->jettPos.x >= -80)
 		{
 			scene->tailsPos.x -= 16;
 			scene->tailsPos.y -= 8;
 			scene->tailsScale += 512;
-		}
-		if (phaseFrameCount > 120)
-		{
-			scene->jettPos.x -= 16;
-			scene->jettPos.y -= 8;
-			scene->jettScale += 512;
 
-			if (scene->jettPos.x < -80)
-				NextPhase();
+			if (phaseFrameCount > 120)
+			{
+				scene->jettPos.x -= 16;
+				scene->jettPos.y -= 8;
+				scene->jettScale += 512;
+			}
 		}
 	}
 }
 
-void Scene_13_A_Draw(scene_13_a_t *scene)
+void Scene_14_Draw(scene_14_t *scene)
 {
 	DrawFillRect_15bpp(
 		0,
@@ -2837,53 +2846,27 @@ void Scene_13_A_Draw(scene_13_a_t *scene)
 	}
 }
 
-void Scene_13_A_Stop(scene_13_a_t *scene)
+void Scene_14_Stop(scene_14_t *scene)
 {
 	// Free any resources
+	Z_Free(scene->tails[1]);
+	Z_Free(scene->tails[0]);
+	Z_Free(scene->sonic);
+	Z_Free(scene->boom[5]);
+	Z_Free(scene->boom[4]);
+	Z_Free(scene->boom[3]);
+	Z_Free(scene->boom[2]);
+	Z_Free(scene->boom[1]);
+	Z_Free(scene->boom[0]);
 	Z_Free(scene->jettB[1]);
 	Z_Free(scene->jettB[0]);
 	Z_Free(scene->jettA[1]);
 	Z_Free(scene->jettA[0]);
-	Z_Free(scene->tails[1]);
-	Z_Free(scene->tails[0]);
-	Z_Free(scene->sonic);
 }
 
-void Scene_13_B_Init(scene_13_b_t *scene)
+void Scene_13_B_Tick(scene_14_t *scene)
 {
-	scene->sonic = W_CacheLumpName("CHSSON2", PU_LEVEL);
-	scene->tails[0] = W_CacheLumpName("CHSTLSB1", PU_LEVEL);
-	scene->tails[1] = W_CacheLumpName("CHSTLSB2", PU_LEVEL);
-	scene->jettA[0] = W_CacheLumpName("EJJETA1", PU_LEVEL);
-	scene->jettA[1] = W_CacheLumpName("EJJETA2", PU_LEVEL);
-	scene->jettB[0] = W_CacheLumpName("CHSJETA1", PU_LEVEL);
-	scene->jettB[1] = W_CacheLumpName("CHSJETA2", PU_LEVEL);
-	scene->boom[0] = W_CacheLumpName("CHSBOOM1", PU_LEVEL);
-	scene->boom[1] = W_CacheLumpName("CHSBOOM2", PU_LEVEL);
-	scene->boom[2] = W_CacheLumpName("CHSBOOM3", PU_LEVEL);
-	scene->boom[3] = W_CacheLumpName("CHSBOOM4", PU_LEVEL);
-	scene->boom[4] = W_CacheLumpName("CHSBOOM5", PU_LEVEL);
-	scene->boom[5] = W_CacheLumpName("CHSBOOM6", PU_LEVEL);
-
-	scene->sonicPos.x = 0 - scene->sonic->width;
-	scene->sonicPos.y = 0;
-	scene->sonicScale = FRACUNIT;
-
-	scene->tailsPos.x = 160;
-	scene->tailsPos.y = 0 - scene->tails[0]->height;
-	scene->tailsScale = FRACUNIT;
-
-	scene->jettPos.x = 320 + scene->jettB[0]->width;
-	scene->jettPos.y = 180;
-
-	scene->jettScale = FRACUNIT * 2;
-	scene->boomScale = FRACUNIT * 4;
-
-	scene->boomIndex = 0;
-}
-
-void Scene_13_B_Tick(scene_13_b_t *scene)
-{
+	//TODO: Integrate into Scene_14_Tick()
 	if (currentPhase == 0)
 	{
 		if (phaseFrameCount > 60)
@@ -2976,8 +2959,9 @@ void Scene_13_B_Tick(scene_13_b_t *scene)
 	}
 }
 
-void Scene_13_B_Draw(scene_13_b_t *scene)
+void Scene_13_B_Draw(scene_14_t *scene)
 {
+	//TODO: Integrate into Scene_14_Draw()
 	if (currentPhase == 1 || currentPhase == 4)
 	{
 		DrawFillRect_15bpp(
@@ -3125,25 +3109,7 @@ void Scene_13_B_Draw(scene_13_b_t *scene)
 	}
 }
 
-void Scene_13_B_Stop(scene_13_b_t *scene)
-{
-	// Free any resources
-	Z_Free(scene->boom[5]);
-	Z_Free(scene->boom[4]);
-	Z_Free(scene->boom[3]);
-	Z_Free(scene->boom[2]);
-	Z_Free(scene->boom[1]);
-	Z_Free(scene->boom[0]);
-	Z_Free(scene->jettA[1]);
-	Z_Free(scene->jettA[0]);
-	Z_Free(scene->jettB[1]);
-	Z_Free(scene->jettB[0]);
-	Z_Free(scene->tails[1]);
-	Z_Free(scene->tails[0]);
-	Z_Free(scene->sonic);
-}
-
-void Scene_14_Init(scene_14_t *scene)
+void Scene_15_Init(scene_15_t *scene)
 {
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
 	scene->scene.backgroundX = 0;
@@ -3155,7 +3121,7 @@ void Scene_14_Init(scene_14_t *scene)
 	scene->talk[3] = W_CacheLumpName("TTALK4", PU_LEVEL);
 }
 
-void Scene_14_Tick(scene_14_t *scene)
+void Scene_15_Tick(scene_15_t *scene)
 {
 	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
@@ -3185,7 +3151,7 @@ void Scene_14_Tick(scene_14_t *scene)
 	}
 }
 
-void Scene_14_Draw(scene_14_t *scene)
+void Scene_15_Draw(scene_15_t *scene)
 {
 	if (sceneFrameCount < 2)
 		DrawJagobj3_15bpp(
@@ -3215,7 +3181,7 @@ void Scene_14_Draw(scene_14_t *scene)
 		);
 }
 
-void Scene_14_Stop(scene_14_t *scene)
+void Scene_15_Stop(scene_15_t *scene)
 {
 	// Free any resources
 	Z_Free(scene->talk[3]);
@@ -3225,7 +3191,7 @@ void Scene_14_Stop(scene_14_t *scene)
 	Z_Free(scene->scene.background);
 }
 
-void Scene_15_Init(scene_15_t *scene)
+void Scene_16_Init(scene_16_t *scene)
 {
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
 	scene->scene.backgroundX = 0;
@@ -3239,7 +3205,7 @@ void Scene_15_Init(scene_15_t *scene)
 	scene->talk[3] = W_CacheLumpName("STALK4", PU_LEVEL);
 }
 
-void Scene_15_Tick(scene_15_t *scene)
+void Scene_16_Tick(scene_16_t *scene)
 {
 	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
@@ -3273,7 +3239,7 @@ void Scene_15_Tick(scene_15_t *scene)
 	}
 }
 
-void Scene_15_Draw(scene_15_t *scene)
+void Scene_16_Draw(scene_16_t *scene)
 {
 	if (sceneFrameCount < 4)
 		DrawJagobj3_15bpp(
@@ -3319,7 +3285,7 @@ void Scene_15_Draw(scene_15_t *scene)
 		);
 }
 
-void Scene_15_Stop(scene_15_t *scene)
+void Scene_16_Stop(scene_16_t *scene)
 {
 	// Free any resources
 	Z_Free(scene->talk[3]);
@@ -3330,7 +3296,7 @@ void Scene_15_Stop(scene_15_t *scene)
 	Z_Free(scene->scene.background);
 }
 
-void Scene_16_Init(scene_16_t *scene)
+void Scene_17_Init(scene_17_t *scene)
 {
 	scene->scene.background = W_CacheLumpNum(scene->scene.picLump, PU_LEVEL);
 	scene->scene.backgroundX = 0;
@@ -3342,7 +3308,7 @@ void Scene_16_Init(scene_16_t *scene)
 	scene->ttalk[1] = W_CacheLumpName("MOTTALK2", PU_LEVEL);
 }
 
-void Scene_16_Tick(scene_16_t *scene)
+void Scene_17_Tick(scene_17_t *scene)
 {
 	if (scene->scene.textPos != scene->scene.lastTextPos)
 	{
@@ -3374,7 +3340,7 @@ void Scene_16_Tick(scene_16_t *scene)
 	}
 }
 
-void Scene_16_Draw(scene_16_t *scene)
+void Scene_17_Draw(scene_17_t *scene)
 {
 	if (sceneFrameCount < 2)
 		DrawJagobj3_15bpp(
@@ -3420,7 +3386,7 @@ void Scene_16_Draw(scene_16_t *scene)
 	);
 }
 
-void Scene_16_Stop(scene_16_t *scene)
+void Scene_17_Stop(scene_17_t *scene)
 {
 	// Free any resources
 	Z_Free(scene->scene.background);
@@ -3534,7 +3500,7 @@ const char *intro13text =
 "\"We'll see... let's give you a quick\n"
 "warm up, Sonic! JETTYSYNS! Open fire!\"";
 
-const char *intro14text =
+const char *intro15text =
 "Eggman took this\n"
 "as his cue and\n"
 "blasted off,\n"
@@ -3548,7 +3514,7 @@ const char *intro14text =
 "\xA2\"N\xA1o\xA3w \xA1what\xA0 ""\xA3""do \xA1we\n"
 "\xA3""do?\"\xA0, he asked.";
 
-const char *intro15text =
+const char *intro16text =
 "\n\xA2\"E\xA0""a\xA1sy!\xA0 \xA1We\xA0 \xA3go\xA0\n"
 "\xA1""find\xA0 \xA1""Eg\xA0gm\xA2""a\xA1n\xA0\n"
 "\xA1""and\xA0 \xA2sto\xA1p\xA0 \xA1his\xA0\n"
@@ -3562,7 +3528,7 @@ const char *intro15text =
 "*\xA2""AR\xA1""E\xA0* \xA1y\xA3ou\xA0\n"
 "\xA1""d\xA3""oi\xA1""ng\xA0""?\"";
 
-const char *intro16text =
+const char *intro17text =
 "\"\xA1I'\xA0m j\xA1us\xA0t f\xA1in\xA0""d\xA1in\xA0g w\xA1ha\xA0t m\xA1is\xA0s\xA1io\xA0n \xA1ob\xA0j\xA1""e\xA0...\n"
 "\xA1""a\xA0-\xA1ha\xA0! \xA1Her\xA0""e \xA1i\xA0t \xA1i\xA0s! T\xA1hi\xA0s w\xA1il\xA0l \xA1on\xA0l\xA1y\xA0 g\xA1iv\xA0""e \xA1u\xA0s\n"
 "\xA1th\xA0""e r\xA1o\xA0""b\xA1o\xA0t's p\xA1ri\xA0m\xA1""a\xA0r\xA1y\xA0 \xA1ob\xA0j\xA1""ec\xA0t\xA1i\xA0ve. \xA1I\xA0t s\xA1""ay\xA0s...\"\n"
@@ -3793,30 +3759,14 @@ void BuildScenes()
 	scene13->scene.stop = (void(*)(storyscene_t *))Scene_13_Stop;
 	introScenes[i++] = (storyscene_t*)scene13;
 
-	scene_13_a_t *scene13_a = Z_Calloc(sizeof(*scene13_a), PU_STATIC);
-	scene13_a->scene.picLump = W_GetNumForName("EJBG");
-	scene13_a->scene.init = (void(*)(storyscene_t *))Scene_13_A_Init;
-	scene13_a->scene.tic = (void(*)(storyscene_t *))Scene_13_A_Tick;
-	scene13_a->scene.draw = (void(*)(storyscene_t *))Scene_13_A_Draw;
-	scene13_a->scene.stop = (void(*)(storyscene_t *))Scene_13_A_Stop;
-	introScenes[i++] = (storyscene_t*)scene13_a;
-
-	scene_13_b_t *scene13_b = Z_Calloc(sizeof(*scene13_b), PU_STATIC);
-	scene13_b->scene.picLump = W_GetNumForName("EJBG");
-	scene13_b->scene.init = (void(*)(storyscene_t *))Scene_13_B_Init;
-	scene13_b->scene.tic = (void(*)(storyscene_t *))Scene_13_B_Tick;
-	scene13_b->scene.draw = (void(*)(storyscene_t *))Scene_13_B_Draw;
-	scene13_b->scene.stop = (void(*)(storyscene_t *))Scene_13_B_Stop;
-	introScenes[i++] = (storyscene_t*)scene13_b;
-
 	scene_14_t *scene14 = Z_Calloc(sizeof(*scene14), PU_STATIC);
-	scene14->scene.picLump = W_GetNumForName("SADTAILS");
-	scene14->scene.text = intro14text;
-	scene14->scene.textCharDelayTics = scene14->scene.textCharDelayCounter = 4;
-	scene14->scene.textBox.x = 176 + 8;
-	scene14->scene.textBox.y = 32;
-	scene14->scene.textBox.width = 320 - 176 - 32;
-	scene14->scene.textBox.height = 200 - 32;
+	scene14->scene.picLump = W_GetNumForName("EJBG");	//TODO: Why are we using this here?
+	scene14->picSonicChase = W_GetNumForName("CHSSON1");
+	scene14->picSonicSmash = W_GetNumForName("CHSSON2");
+	scene14->picTailsChase[0] = W_GetNumForName("CHSTLSA1");
+	scene14->picTailsChase[1] = W_GetNumForName("CHSTLSA2");
+	scene14->picTailsSmash[0] = W_GetNumForName("CHSTLSB1");
+	scene14->picTailsSmash[1] = W_GetNumForName("CHSTLSB1");
 	scene14->scene.init = (void(*)(storyscene_t *))Scene_14_Init;
 	scene14->scene.tic = (void(*)(storyscene_t *))Scene_14_Tick;
 	scene14->scene.draw = (void(*)(storyscene_t *))Scene_14_Draw;
@@ -3824,13 +3774,13 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene14;
 
 	scene_15_t *scene15 = Z_Calloc(sizeof(*scene15), PU_STATIC);
-	scene15->scene.picLump = W_GetNumForName("STALK");
+	scene15->scene.picLump = W_GetNumForName("SADTAILS");
 	scene15->scene.text = intro15text;
 	scene15->scene.textCharDelayTics = scene15->scene.textCharDelayCounter = 4;
-	scene15->scene.textBox.x = 218 + 8;
-	scene15->scene.textBox.y = 24;
-	scene15->scene.textBox.width = 320 - 218 - 16;
-	scene15->scene.textBox.height = 200 - 16 - scene15->scene.textBox.y;
+	scene15->scene.textBox.x = 176 + 8;
+	scene15->scene.textBox.y = 32;
+	scene15->scene.textBox.width = 320 - 176 - 32;
+	scene15->scene.textBox.height = 200 - 32;
 	scene15->scene.init = (void(*)(storyscene_t *))Scene_15_Init;
 	scene15->scene.tic = (void(*)(storyscene_t *))Scene_15_Tick;
 	scene15->scene.draw = (void(*)(storyscene_t *))Scene_15_Draw;
@@ -3838,18 +3788,32 @@ void BuildScenes()
 	introScenes[i++] = (storyscene_t*)scene15;
 
 	scene_16_t *scene16 = Z_Calloc(sizeof(*scene16), PU_STATIC);
-	scene16->scene.picLump = W_GetNumForName("MOBG");
+	scene16->scene.picLump = W_GetNumForName("STALK");
 	scene16->scene.text = intro16text;
 	scene16->scene.textCharDelayTics = scene16->scene.textCharDelayCounter = 4;
-	scene16->scene.textBox.x = 16;
-	scene16->scene.textBox.y = 128 + 8;
-	scene16->scene.textBox.width = 320 - 32 - 32;
-	scene16->scene.textBox.height = 224 - 16 - scene16->scene.textBox.y;
+	scene16->scene.textBox.x = 218 + 8;
+	scene16->scene.textBox.y = 24;
+	scene16->scene.textBox.width = 320 - 218 - 16;
+	scene16->scene.textBox.height = 200 - 16 - scene16->scene.textBox.y;
 	scene16->scene.init = (void(*)(storyscene_t *))Scene_16_Init;
 	scene16->scene.tic = (void(*)(storyscene_t *))Scene_16_Tick;
 	scene16->scene.draw = (void(*)(storyscene_t *))Scene_16_Draw;
 	scene16->scene.stop = (void(*)(storyscene_t *))Scene_16_Stop;
 	introScenes[i++] = (storyscene_t*)scene16;
+
+	scene_17_t *scene17 = Z_Calloc(sizeof(*scene17), PU_STATIC);
+	scene17->scene.picLump = W_GetNumForName("MOBG");
+	scene17->scene.text = intro17text;
+	scene17->scene.textCharDelayTics = scene17->scene.textCharDelayCounter = 4;
+	scene17->scene.textBox.x = 16;
+	scene17->scene.textBox.y = 128 + 8;
+	scene17->scene.textBox.width = 320 - 32 - 32;
+	scene17->scene.textBox.height = 224 - 16 - scene17->scene.textBox.y;
+	scene17->scene.init = (void(*)(storyscene_t *))Scene_17_Init;
+	scene17->scene.tic = (void(*)(storyscene_t *))Scene_17_Tick;
+	scene17->scene.draw = (void(*)(storyscene_t *))Scene_17_Draw;
+	scene17->scene.stop = (void(*)(storyscene_t *))Scene_17_Stop;
+	introScenes[i++] = (storyscene_t*)scene17;
 }
 
 #ifdef STORYDEBUG
