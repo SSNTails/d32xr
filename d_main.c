@@ -30,10 +30,16 @@ uint32_t cpu_debug_pr = 0;
 uint8_t cheats_enabled = 0;
 
 uint8_t cheat_metrics_button_index = 0;
+uint8_t cheat_emeralds_button_index = 0;
 
 #define CHEAT_METRICS_SEQ_LENGTH	5
 const uint8_t cheat_metrics_sequence[CHEAT_METRICS_SEQ_LENGTH] = {
 		BT_DPAD_UP, BT_DPAD_DOWN, BT_DPAD_DOWN, BT_DPAD_DOWN, BT_DPAD_UP
+	};
+
+#define CHEAT_EMERALDS_SEQ_LENGTH	5
+const uint8_t cheat_emeralds_sequence[CHEAT_EMERALDS_SEQ_LENGTH] = {
+		BT_DPAD_DOWN, BT_DPAD_UP, BT_DPAD_UP, BT_DPAD_UP, BT_DPAD_DOWN
 	};
 
 boolean		splitscreen = false;
@@ -531,7 +537,7 @@ int MiniLoop ( void (*start)(void),  void (*stop)(void)
 
 		if (IsTitleIntro()) {
 			if ((oldticbuttons[0] & 0x0FFF) == 0) {
-				if ((buttons & 0x0FFF) == cheat_metrics_sequence[cheat_metrics_button_index]) {
+				if ((buttons & 0x0FFF) == cheat_metrics_sequence[cheat_metrics_button_index] && cheat_emeralds_button_index == 0) {
 					cheat_metrics_button_index += 1;
 					if (cheat_metrics_button_index == CHEAT_METRICS_SEQ_LENGTH) {
 						S_StartSoundId(sfx_s3k_33);
@@ -539,8 +545,17 @@ int MiniLoop ( void (*start)(void),  void (*stop)(void)
 						cheat_metrics_button_index = 0;
 					}
 				}
+				else if ((buttons & 0x0FFF) == cheat_emeralds_sequence[cheat_emeralds_button_index] && cheat_metrics_button_index == 0) {
+					cheat_emeralds_button_index += 1;
+					if (cheat_emeralds_button_index == CHEAT_EMERALDS_SEQ_LENGTH) {
+						S_StartSong(gameinfo.emeraldMus, 0, cdtrack_emerald);
+						emeralds = 127;
+						cheat_emeralds_button_index = 0;
+					}
+				}
 				else if ((buttons & 0xFFF) != 0) {
 					cheat_metrics_button_index = 0;
+					cheat_emeralds_button_index = 0;
 				}
 			}
 		}

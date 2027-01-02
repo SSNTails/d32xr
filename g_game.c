@@ -28,15 +28,16 @@ boolean         playeringame[MAXPLAYERS];
 player_t        players[MAXPLAYERS];
 playerresp_t	playersresp[MAXPLAYERS];
 
-VINT            consoleplayer = 0;          /* player taking events and displaying  */
-int             gametic;
-int             leveltime;
-VINT            fadetime;
-uint8_t         totalitems, totalsecret;    /* for intermission  */
-uint8_t			totaltokens;
-uint8_t         emeralds;
-uint8_t         tokens;
-uint8_t         tokenbits;
+VINT            consoleplayer = 0;  /* player taking events and displaying  */
+int             gametic = 0;
+int             leveltime = 0;
+VINT            fadetime = 0;
+uint8_t         totalitems = 0;
+uint8_t			totalsecret = 0;    /* for intermission  */
+uint8_t			totaltokens = 0;
+uint8_t         emeralds = 0;
+uint8_t         tokens = 0;
+uint8_t         tokenbits = 0;
 
 
 
@@ -570,7 +571,7 @@ void G_InitNew (int map, gametype_t gametype, boolean splitscr)
 
 	gamepaused = false;
 	gametic = 0;
-	emeralds = 0;
+	//emeralds = 0;
 	tokens = 0;
 	tokenbits = 0;
 } 
