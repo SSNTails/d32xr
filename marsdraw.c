@@ -1257,7 +1257,7 @@ static inline uint16_t Blend15bppComponent(uint16_t source, uint16_t dest,
 
 void DarkenJagobj_15bpp(jagobj_t* jo) {
 	int pixelCount = jo->width * jo->height;
-	pixel_t *dest = jo->data;
+	pixel_t *dest = (pixel_t*)jo->data;
 
 	while (pixelCount--) {
 		uint16_t pixel = *dest;
