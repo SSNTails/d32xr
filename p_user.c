@@ -56,7 +56,7 @@ void P_DoSuperDetransformation(player_t *player)
 	player->powers[pw_super] = 0;
 	player->powers[pw_sneakers] = 0;
 	player->powers[pw_invulnerability] = 0;
-	
+
 	P_RestoreMusic(player);
 }
 
@@ -2084,7 +2084,7 @@ void P_PlayerThink(player_t *player)
 {
 	if (player->pflags & PF_CHANGESECTOR)
 		P_ChangeSectorPlayer(player);
-emeralds = 127;
+
 	P_PlayerInSpecialSector(player);
 
 	ticphase = 20;
