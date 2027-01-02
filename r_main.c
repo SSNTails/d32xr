@@ -1760,6 +1760,7 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 	vd.gsortedsprites = (void *)(((intptr_t)vd.visplanes[1].open + 3) & ~3);
 
 	vd.vissprites = (void *)vd.viswalls;
+	vd.vispsprites = vd.vissprites + MAXVISSPRITES;
 
 	vd.lastwallcmd = vd.viswalls;			/* no walls added yet */
 	vd.lastsegclip = vd.segclip;
@@ -1786,7 +1787,6 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 	/* clear sprites */
 	/* */
 	vd.vissprite_p = vd.vissprites;
-	vd.lastsprite_p = vd.vissprite_p;
 
 	vd.vissectors = (volatile VINT *)vissectors_;
 	vd.lastvissector = vd.vissectors;	/* no subsectors visible yet */

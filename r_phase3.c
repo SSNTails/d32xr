@@ -13,6 +13,7 @@ static atomic_flag spr_lock = ATOMIC_FLAG_INIT;
 static void R_PrepMobj(mobj_t* thing) ATTR_DATA_CACHE_ALIGN;
 static void R_PrepRing(ringmobj_t* thing, VINT isector, const int scenery) ATTR_DATA_CACHE_ALIGN;
 void R_SpritePrep(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
+static void R_SortSprites(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
 
 #define R_LockSpr() do { while (atomic_flag_test_and_set(&spr_lock)); } while(0)
 #define R_UnlockSpr() do { atomic_flag_clear(&spr_lock); } while(0)
@@ -157,17 +158,12 @@ static void R_PrepMobj(mobj_t *thing)
    vis = (vissprite_t *)vd.vissprite_p;
 
    // get a new vissprite
-   if(vd.vissprite_p >= vd.vissprites + MAXVISSPRITES)
+   if(vd.vissprite_p >= vd.vispsprites)
    {
       R_UnlockSpr();
       return; // too many visible sprites already, leave room for psprites
    }
-
-   vis = (vissprite_t *)vd.vissprite_p;
    vd.vissprite_p++;
-
-   // remember end of actor vissprites
-   vd.lastsprite_p = vd.vissprite_p;
    R_UnlockSpr();
 
    const fixed_t texmid = (thing->z - vd.viewz) + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
@@ -370,17 +366,12 @@ static void R_PrepRing(ringmobj_t *thing, VINT isector, const int scenery)
    vis = (vissprite_t *)vd.vissprite_p;
 
    // get a new vissprite
-   if(vd.vissprite_p >= vd.vissprites + MAXVISSPRITES)
+   if(vd.vissprite_p >= vd.vispsprites)
    {
       R_UnlockSpr();
       return; // too many visible sprites already, leave room for psprites
    }
-
-   vis = (vissprite_t *)vd.vissprite_p;
    vd.vissprite_p++;
-
-   // remember end of actor vissprites
-   vd.lastsprite_p = vd.vissprite_p;
    R_UnlockSpr();
 
    const fixed_t texmid = (thingz - vd.viewz) + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
@@ -446,6 +437,21 @@ void R_SpritePrep(void)
          pse = ++vd.pvissector;
          if (pse >= vd.lastvissector) {
             R_UnlockSpr();
+
+#ifdef MARS
+            // each of the 2 CPUs bumps pvissector twice past the end: once
+            // above and once more here when it's done. The one that gets
+            // lastvissector+3 finishes last (incl. psprites) and sorts.
+            R_LockSpr();
+            Mars_ClearCacheLine(&vd.pvissector);
+            pse = ++vd.pvissector;
+            R_UnlockSpr();
+
+            if (pse == vd.lastvissector + 3)
+               R_SortSprites();
+#else
+            R_SortSprites();
+#endif            
             break;
          }
          vd.psecthing = SPTR_TO_LPTR(sector_thinglist[*pse]);
@@ -489,5 +495,85 @@ void Mars_Sec_R_SpritePrep(void)
 }
 
 #endif
+
+//
+// Sort the vissprites by distance and find the screen split point for
+// drawing them on two CPUs. Called from R_SpritePrep by the CPU that
+// finishes last, once all vissprites and psprites are ready.
+//
+static void R_SortSprites(void)
+{
+   int i, count;
+   unsigned half;
+   unsigned midcount;
+   viswall_t *spr;
+   int sortedsprites[MAXVISSPRITES+1];
+   viswall_t *wc;
+
+#ifdef MARS
+   Mars_ClearCacheLine(&vd.vissprites); // this will also take care of vispsprite_p, vissprite_p & sprscreenhalf
+#endif
+
+   count = 0;
+   half = 0;
+   midcount = 0;
+
+   // add the gun midpoint
+   for (spr = vd.vispsprites; spr < vd.vispsprite_p; spr++) {
+        vissprite_t *pspr = (vissprite_t *)spr;
+        int pixcount = pspr->x2 + 1 - pspr->x1;
+        midcount += pixcount;
+        half += (pspr->x1 + (pixcount >> 1)) * pixcount;
+   }
+
+   // sort mobj sprites by distance (back to front)
+   // find approximate average middle point for all
+   // sprites - this will be used to split the draw 
+   // load between the two CPUs on the 32X
+   for (wc = vd.vissprites, i = 0; wc != vd.vissprite_p; wc++, i++)
+   {
+       vissprite_t* ds = (vissprite_t *)wc;
+
+       // average mid point
+       unsigned xscale = ds->xscale;
+       int pixcount = ds->x2 + 1 - ds->x1;
+
+       midcount += pixcount;
+       half += (ds->x1 + (pixcount >> 1)) * pixcount;
+
+       // composite sort key: distance + id
+       sortedsprites[1+count++] = (xscale << 8) + i;
+   }
+
+   // add masked segs
+   for (wc = vd.viswalls; wc < vd.lastwallcmd; wc++)
+   {
+      int pixcount = wc->stop - wc->start + 1;
+
+      if (pixcount <= 0)
+         continue;
+      if (!(wc->actionbits & AC_MIDTEXTURE))
+         continue;
+
+      midcount += pixcount;
+      half += (wc->start + (pixcount >> 1)) * pixcount;
+   }
+
+   // average the mid point
+   if (midcount > 0)
+   {
+      half /= midcount;
+      if (!half || (int)half > viewportWidth)
+         half = viewportWidth / 2;
+   }
+
+   // sort in RAM, then copy to the work buffer, which is in VRAM
+   sortedsprites[0] = count;
+   D_isort(sortedsprites+1, count);
+   for (i = 0; i < count+1; i++)
+      vd.gsortedsprites[i] = sortedsprites[i];
+
+   vd.sprscreenhalf = half;
+}
 
 // EOF

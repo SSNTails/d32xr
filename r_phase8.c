@@ -806,83 +806,22 @@ void Mars_Sec_R_DrawSprites(int sprscreenhalf)
 //
 void R_Sprites(void)
 {
-   int i = 0, count, sortedcount;
-   unsigned half;
-   unsigned midcount;
-   int *sortedsprites = (void *)vd.vissectors;
-   viswall_t *wc;
+   int half;
 
-   Mars_ClearCacheLine(&vd.vissprites); // this will also take care of lastsprite_p, vissprite_p & gsortedsprites
-
-   sortedcount = 0;
-   count = vd.lastsprite_p - vd.vissprites;
-   if (count > MAXVISSPRITES)
-      count = MAXVISSPRITES;
-
-   // sort mobj sprites by distance (back to front)
-   // find approximate average middle point for all
-   // sprites - this will be used to split the draw
-   // load between the two CPUs on the 32X
-   half = 0;
-   midcount = 0;
-   for (i = 0; i < count; i++)
-   {
-       vissprite_t* ds = (vissprite_t *)(vd.vissprites + i);
-      if ((ds->patchnum & 0x3FFF) < 0)
-         continue;
-      if (ds->x1 > ds->x2)
-         continue;
-
-      // average mid point
-      unsigned xscale = ds->xscale;
-      unsigned pixcount = ds->x2 + 1 - ds->x1;
-
-      midcount += pixcount;
-      half += (ds->x1 + (pixcount >> 1)) * pixcount;
-
-      // composite sort key: distance + id
-       sortedsprites[1+sortedcount++] = (xscale << 7) + i;
-   }
-
-   // add masked segs
-   for (wc = vd.viswalls; wc < vd.lastwallcmd; wc++)
-   {
-      unsigned pixcount = wc->stop - wc->start + 1;
-      if (wc->start > wc->stop)
-         continue;
-      if (!((wc->actionbits & AC_MIDTEXTURE) || (wc->actionbits & AC_FOFSIDE)))
-         continue;
-      midcount += pixcount;
-      half += (wc->start + (pixcount >> 1)) * pixcount;
-   }
-
-   // average the mid point
-   if (midcount > 0)
-   {
-      half /= midcount;
-      if (!half || half > (unsigned)viewportWidth)
-         half = viewportWidth / 2;
-   }
-
-   // draw mobj sprites
-   sortedsprites[0] = sortedcount;
-   D_isort(sortedsprites+1, sortedcount);
-
-#ifdef MARS
+   #ifdef MARS
+   // the secondary CPU may still be sorting the sprites in R_SpritePrep
    Mars_R_SecWait();
-   for (i = 0; i < sortedcount+1; i++)
-      vd.gsortedsprites[i] = sortedsprites[i];
+   Mars_ClearCacheLine(&vd.vissprites); // this will also take care of vispsprite_p, vissprite_p & sprscreenhalf
+
 #endif
+
+   half = vd.sprscreenhalf;
 
 #ifdef MARS
    Mars_R_BeginDrawSprites(half);
 #endif
 
-   R_DrawSortedSprites(sortedsprites, half);
-
-#ifdef MARS
-   Mars_R_EndDrawSprites();
-#endif
+   R_DrawSortedSprites(vd.gsortedsprites, half);
 }
 
 // EOF
