@@ -291,6 +291,7 @@ void Mars_Secondary(void)
 			break;
 		case MARS_SECCMD_R_DRAW_PLANES:
 			Mars_Sec_R_DrawPlanes(0);
+			Mars_Sec_R_SpritePrep();
 			break;
 		case MARS_SECCMD_R_DRAW_FOFPLANES:
 			Mars_Sec_R_DrawPlanes(1);

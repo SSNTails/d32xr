@@ -1788,8 +1788,10 @@ static void R_Setup (int displayplayer, visplane_t *visplanes_,
 	vd.vissprite_p = vd.vissprites;
 	vd.lastsprite_p = vd.vissprite_p;
 
-	vd.vissectors = vissectors_;
+	vd.vissectors = (volatile VINT *)vissectors_;
 	vd.lastvissector = vd.vissectors;	/* no subsectors visible yet */
+	vd.pvissector = vd.vissectors - 1;
+	vd.psecthing = NULL;
 
 	vd.planecols = planecols_;
 #ifndef MARS
@@ -1811,10 +1813,7 @@ void Mars_Sec_R_Setup(void)
 {
 	int i;
 
-	Mars_ClearCacheLines(&vd, (sizeof(vd) + 31) / 16);
-	Mars_ClearCacheLine(&viewportbuffer);
-
-	Mars_ClearCacheLines(vd.visplanes, (sizeof(visplane_t)*MAXVISPLANES+31)/16);
+	Mars_ClearCache();
 
 	for (i = 0; i < NUM_VISPLANES_BUCKETS; i++)
 		vd.visplanes_hash[i] = NULL;
@@ -2037,7 +2036,7 @@ void R_RenderPlayerView(int displayplayer)
 
 	t_total = I_GetFRTCounter();
 
-	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_, viswallex_, planecols_);
+	R_Setup(displayplayer, visplanes_, visplanes_hash_, vissectors_ + 1, viswallex_, planecols_);
 
 	if (leveltime < 30 && IsLevelType(LevelType_Normal)) {
 		// Whole screen is black right now anyway

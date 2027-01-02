@@ -815,6 +815,9 @@ void R_Sprites(void)
    int *sortedsprites = (void *)vd.vissectors;
    viswall_t *wc;
 
+   Mars_ClearCacheLine(&vd.lastsprite_p);
+   Mars_ClearCacheLine(&vd.vissprite_p);
+
    sortedcount = 0;
    count = vd.lastsprite_p - vd.vissprites;
    if (count > MAXVISSPRITES)

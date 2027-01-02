@@ -6,10 +6,16 @@
 
 #include "doomdef.h"
 #include "p_local.h"
+#include "mars.h"
+
+static atomic_flag spr_lock = ATOMIC_FLAG_INIT;
 
 static void R_PrepMobj(mobj_t* thing) ATTR_DATA_CACHE_ALIGN;
 static void R_PrepRing(ringmobj_t* thing, const VINT isector, const int scenery) ATTR_DATA_CACHE_ALIGN;
 void R_SpritePrep(void) ATTR_DATA_CACHE_ALIGN __attribute__((noinline));
+
+#define R_LockSpr() do { while (atomic_flag_test_and_set(&spr_lock)); } while(0)
+#define R_UnlockSpr() do { atomic_flag_clear(&spr_lock); } while(0)
 
 //
 // Project vissprite for potentially visible actor
@@ -138,20 +144,32 @@ static void R_PrepMobj(mobj_t *thing)
    // killough 4/11/98: improve sprite clipping for underwater/fake ceilings
    const VINT heightsec = sec->heightsec;
    if (heightsec >= 0 && vd.heightsec)   // only clip things which are in special sectors
-      {
-         const fixed_t localgzt = thing->z + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
-         const fixed_t thingHeight = I_TO_SEC(heightsec)->ceilingheight;
-   
-         if ((vd.underwater) != (localgzt < thingHeight))
-            return;
-      }
+   {
+      const fixed_t localgzt = thing->z + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
+      const fixed_t thingHeight = I_TO_SEC(heightsec)->ceilingheight;
+
+      if ((vd.underwater) != (localgzt < thingHeight))
+         return;
+   }
+
+   R_LockSpr();
+   Mars_ClearCacheLine(&vd.vissprite_p);
+   vis = (vissprite_t *)vd.vissprite_p;
 
    // get a new vissprite
    if(vd.vissprite_p >= vd.vissprites + MAXVISSPRITES)
+   {
+      R_UnlockSpr();
       return; // too many visible sprites already, leave room for psprites
+   }
 
    vis = (vissprite_t *)vd.vissprite_p;
    vd.vissprite_p++;
+
+   // remember end of actor vissprites
+   vd.lastsprite_p = vd.vissprite_p;
+   R_UnlockSpr();
+
    const fixed_t texmid = (thing->z - vd.viewz) + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
 
    vis->patchnum = lump;
@@ -347,11 +365,23 @@ static void R_PrepRing(ringmobj_t *thing, const VINT isector, const int scenery)
    if (thingz > sec->ceilingheight || localgzt < sec->floorheight)
       return;
 
+   R_LockSpr();
+   Mars_ClearCacheLine(&vd.vissprite_p);
+   vis = (vissprite_t *)vd.vissprite_p;
+
    // get a new vissprite
    if(vd.vissprite_p >= vd.vissprites + MAXVISSPRITES)
+   {
+      R_UnlockSpr();
       return; // too many visible sprites already, leave room for psprites
+   }
+
    vis = (vissprite_t *)vd.vissprite_p;
    vd.vissprite_p++;
+
+   // remember end of actor vissprites
+   vd.lastsprite_p = vd.vissprite_p;
+   R_UnlockSpr();
 
    const fixed_t texmid = (thingz - vd.viewz) + ((fixed_t)BIGSHORT(patch->topoffset) << FRACBITS);
 
@@ -400,29 +430,63 @@ static void R_PrepRing(ringmobj_t *thing, const VINT isector, const int scenery)
 //
 void R_SpritePrep(void)
 {
-   const VINT *pse = vd.vissectors;
+   volatile VINT * volatile pse = vd.vissectors;
 
-   while(pse < vd.lastvissector)
+   while (1)
    {
-      const VINT secnum = *pse;
-      SPTR tlist = sector_thinglist[secnum];
+      volatile mobj_t *thing;
 
-      while(tlist) // walk sector thing list
-      {
-         mobj_t *thing = SPTR_TO_LPTR_NN(tlist);
+      R_LockSpr();
+#ifdef MARS      
+      Mars_ClearCacheLine(&vd.pvissector); // this also takes care of psecthing because of the alignment
+#endif
 
-         if (thing->flags & MF_RINGMOBJ)
-            R_PrepRing((ringmobj_t*)thing, secnum, !!(thing->flags & MF_NOBLOCKMAP)); // Devolve the MF_BLOCKMAP flag into a 1 or 0
-         else if (!(thing->flags2 & MF2_DONTDRAW))
-            R_PrepMobj(thing);
-
-         tlist = thing->snext;
+      pse = vd.pvissector;
+      if (vd.psecthing == NULL) {
+         pse = ++vd.pvissector;
+         if (pse >= vd.lastvissector) {
+            R_UnlockSpr();
+            break;
       }
-      ++pse;
+      vd.psecthing = SPTR_TO_LPTR(sector_thinglist[*pse]);
    }
 
-   // remember end of actor vissprites
-   vd.lastsprite_p = vd.vissprite_p;
+   R_UnlockSpr();
+
+   while(1) // walk sector thing list
+   {
+      volatile mobj_t *next;
+
+      R_LockSpr();
+
+#ifdef MARS
+      Mars_ClearCacheLine(&vd.pvissector); // this also takes care of psecthing because of the alignment
+#endif
+      if (vd.psecthing == NULL) {
+         R_UnlockSpr();
+         break;
+      }
+
+      thing = vd.psecthing;
+      next = SPTR_TO_LPTR(thing->snext);
+      vd.psecthing = next;
+
+      R_UnlockSpr();
+
+      if (thing->flags & MF_RINGMOBJ)
+         R_PrepRing((ringmobj_t*)thing, secnum, !!(thing->flags & MF_NOBLOCKMAP)); // Devolve the MF_BLOCKMAP flag into a 1 or 0
+      else if (!(thing->flags2 & MF2_DONTDRAW))
+         R_PrepMobj((mobj_t*)thing);
+   }
 }
+
+#ifdef MARS
+
+void Mars_Sec_R_SpritePrep(void)
+{
+   R_SpritePrep();
+}
+
+#endif
 
 // EOF

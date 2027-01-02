@@ -914,7 +914,7 @@ __attribute__((aligned(16)))
 	/* */
 	/* subsectors */
 	/* */
-	VINT		*vissectors/*[MAXVISSSEC]*/, *lastvissector;
+	volatile VINT		*vissectors/*[MAXVISSSEC]*/, *lastvissector;
 
 	/* per-frame {cos, sin} of each column's view angle, times distscale, */
 	/* >> PLANECOLSHIFT to fit 16 bits */
@@ -935,6 +935,12 @@ __attribute__((aligned(16)))
 	int * volatile gsortedsprites;
 
 	uint8_t *columncache[2]; // composite column cache for both CPUs
+
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
+	volatile VINT *pvissector;
+	volatile mobj_t *psecthing;
 } viewdef_t;
 
 extern	viewdef_t	vd;
