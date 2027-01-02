@@ -583,12 +583,18 @@ static void ST_Drawer_ (stbar_t* sb)
 #endif //INPUTDEBUG
 
 		const int delaytime = gamemapinfo.act == 3 ? 2*TICRATE : 3*TICRATE;
-		int worldTime = players[0].playTime - delaytime + TICRATE - sb->exiting - sb->deadTimer;
-		if (worldTime < 0)
-			worldTime = 0;
+		int playTime = players[0].playTime - delaytime + TICRATE;
+		if (sb->exiting) {
+			playTime -= (sb->exiting - 1);
+		}
+		if (sb->deadTimer) {
+			playTime -= (sb->deadTimer - 1);
+		}
+		if (playTime < 0)
+			playTime = 0;
 
-		const int minutes = worldTime/(60*TICRATE);
-		const int seconds = (worldTime/(TICRATE))%60;
+		const int minutes = playTime/(60*TICRATE);
+		const int seconds = (playTime/(TICRATE))%60;
 
 		if (!optionsMenuOn || (screenpos <= ms_game)) {
 			if (gametic < 94) {
