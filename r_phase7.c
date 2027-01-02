@@ -506,8 +506,7 @@ static void R_DrawPlanes2(int isFOF)
     fixed_t basexscale, baseyscale;
 
 #ifdef MARS
-    Mars_ClearCacheLine(&vd.lastvisplane);
-    Mars_ClearCacheLine(&vd.gsortedvisplanes);
+    Mars_ClearCacheLine(&vd.visplanes); // this also takes care of lastvisplane, gsortedvisplanes, sortedvisplanes
     Mars_ClearCacheLines(vd.gsortedvisplanes, (MAXVISPLANES * sizeof(*vd.gsortedvisplanes) + 15) / 16);
     Mars_ClearCacheLines(vd.planecols, (SCREENWIDTH * 2 * sizeof(*vd.planecols)) / 16);
 #endif
@@ -779,15 +778,12 @@ static void R_PreDrawPlanes(void)
 {
     int numplanes;
 
-    Mars_ClearCacheLine(&vd.lastvisplane);
-    Mars_ClearCacheLine(&vd.gsortedvisplanes);
+    Mars_ClearCacheLine(&vd.visplanes); // this also takes care of lastvisplane, gsortedvisplanes, sortedvisplanes
 
     // check to see if we still need to fill the sorted planes list
     numplanes = vd.lastvisplane - vd.visplanes; // visplane 0 is a dummy plane
     if (numplanes > 1) 
     {
-        Mars_ClearCacheLines(vd.visplanes, (numplanes * sizeof(visplane_t) + 31) / 16);
-
         if (vd.gsortedvisplanes == NULL)
         {
             vd.gsortedvisplanes = vd.viswallextras;

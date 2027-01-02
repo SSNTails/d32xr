@@ -909,12 +909,23 @@ __attribute__((aligned(16)))
 	/* */
 	/* sprites */
 	/* */
-	viswall_t	* volatile vissprites/*[MAXVISSPRITES]*/, * volatile  lastsprite_p, * volatile vissprite_p;
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
+	viswall_t	* volatile vissprites/*[MAXVISSPRITES]*/;
+	viswall_t   * volatile vispsprite_p, * volatile vissprite_p;
+	volatile int sprscreenhalf; /* sprite draw split point, set by R_SortSprites */
+	viswall_t	* volatile vispsprites/*[NUMPSPRITES]*/;
+
+	/* sorted sprite keys, [0] = count; in the work buffer, because */
+	/* the secondary CPU keeps drawing sprites after R_RenderPlayerView */
+	/* returns. Shares memory with sortedvisplanes. */
+	int * volatile gsortedsprites;
 
 	/* */
 	/* subsectors */
 	/* */
-	VINT		*vissectors/*[MAXVISSSEC]*/, *lastvissector;
+	volatile VINT		*vissectors/*[MAXVISSSEC]*/, *lastvissector;
 
 	/* per-frame {cos, sin} of each column's view angle, times distscale, */
 	/* >> PLANECOLSHIFT to fit 16 bits */
@@ -923,6 +934,9 @@ __attribute__((aligned(16)))
 	/* */
 	/* planes */
 	/* */
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
 	visplane_t		* volatile visplanes/*[MAXVISPLANES]*/, * volatile lastvisplane;
 	int * volatile gsortedvisplanes;
 	visplane_t * volatile * visplanes_hash;
@@ -932,9 +946,13 @@ __attribute__((aligned(16)))
 	/* */
 	unsigned short	* volatile segclip, * volatile lastsegclip;
 
-	int * volatile gsortedsprites;
-
 	uint8_t *columncache[2]; // composite column cache for both CPUs
+
+#ifdef MARS
+	__attribute__((aligned(16)))
+#endif
+	volatile VINT *pvissector;
+	volatile mobj_t *psecthing;
 } viewdef_t;
 
 extern	viewdef_t	vd;
